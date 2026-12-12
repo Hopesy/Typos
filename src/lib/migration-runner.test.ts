@@ -17,6 +17,7 @@ function createTemporaryDatabaseUrl() {
 function runMigrations(databaseUrl: string) {
   const result = spawnSync(process.execPath, ['scripts/migrate.js'], {
     cwd: process.cwd(),
+    windowsHide: true,
     env: { ...process.env, DATABASE_URL: databaseUrl },
     encoding: 'utf8',
   });
@@ -30,6 +31,7 @@ function runMigrations(databaseUrl: string) {
 function runDatabaseScript<T>(databaseUrl: string, script: string): T {
   const result = spawnSync(process.execPath, ['-e', script, databaseUrl], {
     cwd: process.cwd(),
+    windowsHide: true,
     encoding: 'utf8',
   });
 
@@ -101,6 +103,7 @@ describe('database migration runner', () => {
       '0005_posts_updated_at_index.sql',
       '0006_posts_admin_only.sql',
       '0007_home_manage.sql',
+      '0008_visit_stats.sql',
     ]);
     expect(inspection.adminTable).toBe('admin_login_attempts');
     expect(inspection.postsUpdatedIndex).toBe('idx_posts_updated_at');
@@ -155,6 +158,7 @@ describe('database migration runner', () => {
       '0005_posts_updated_at_index.sql',
       '0006_posts_admin_only.sql',
       '0007_home_manage.sql',
+      '0008_visit_stats.sql',
     ]);
     expect(inspection.daily).toEqual([{ filename: 'keep.md', content: 'preserve' }]);
   });

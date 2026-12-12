@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ActivityStats } from '@/lib/content';
 
 type HeatmapProps = {
   activities: ActivityStats[];
-  showPreviewInTitle?: boolean;
 };
 
 type DayCell = { date: string; activity: ActivityStats | null };
@@ -46,28 +45,31 @@ function getWeeksData(activities: ActivityStats[]) {
   return weeks;
 }
 
-function getIntensityClass(total: number): string {
-  // 主题色阶按活动量递进，浅色通过更大的明度差区分三个等级。
-  if (total === 0) return 'bg-black/[0.03] dark:bg-white/[0.03]';  // 无活动 - 几乎透明
-  if (total === 1) return 'bg-heatmap-low';     // 1条活动
-  if (total === 2) return 'bg-heatmap-medium';  // 2条活动
-  if (total >= 3) return 'bg-heatmap-high';     // 3+条活动
-  return 'bg-black/[0.03] dark:bg-white/[0.03]';
+function getIntensityClass(total: number) {
+  if (total >= 3) return 'bg-heatmap-high';
+  if (total === 2) return 'bg-heatmap-medium';
+  if (total === 1) return 'bg-heatmap-low';
+  return 'bg-[var(--heatmap-empty)]';
 }
 
-export function ActivityHeatmap({ activities, showPreviewInTitle = false }: HeatmapProps) {
+export function ActivityHeatmap({ activities }: HeatmapProps) {
   const t = useTranslations();
   const rootRef = useRef<HTMLDivElement>(null);
   const [hoveredCell, setHoveredCell] = useState<DayCell | null>(null);
   const [selectedCell, setSelectedCell] = useState<DayCell | null>(null);
-  const weeks = getWeeksData(activities);
+  const weeks = useMemo(() => getWeeksData(activities), [activities]);
+  function selectTouch(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'touch' || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const r = event.currentTarget.getBoundingClientRect();
+    const col = Math.max(0, Math.min(51, Math.floor((event.clientX - r.left) / r.width * 52)));
+    const row = Math.max(0, Math.min(6, Math.floor((event.clientY - r.top) / r.height * 7)));
+    setHoveredCell(null);
+    setSelectedCell(weeks[col][row]);
+  }
 
-  const totalActivities = activities.reduce((sum, a) => sum + a.total, 0);
+  const totalActivities = weeks.flat().reduce((sum, day) => sum + (day.activity?.total ?? 0), 0);
   const activeCell = hoveredCell ?? selectedCell;
-  const fallbackFocusDate =
-    [...activities].sort((a, b) => b.date.localeCompare(a.date))[0]?.date ??
-    weeks[weeks.length - 1]?.[weeks[weeks.length - 1].length - 1]?.date;
-  const focusDate = selectedCell?.date ?? fallbackFocusDate;
+  const focusDate = selectedCell?.date ?? weeks[51][6].date;
 
   useEffect(() => {
     if (!selectedCell) return;
@@ -89,32 +91,16 @@ export function ActivityHeatmap({ activities, showPreviewInTitle = false }: Heat
 
   return (
     <div ref={rootRef} className="relative">
-      {/* 预览信息 - 悬浮在色块上方标题行右侧，不透明毛玻璃避免透字 */}
-      {showPreviewInTitle && activeCell && (
-        <div
-          role="status"
-          className="absolute -top-10 right-0 z-20 rounded-md border border-hud-line-strong/80 bg-card/96 px-2.5 py-1 text-[10px] font-mono shadow-sm backdrop-blur-md"
-        >
-          <span className="text-hud-strong mr-2 tabular-nums">{activeCell.date}</span>
-          {activeCell.activity ? (
-            <span className="text-hud tabular-nums">
-              {activeCell.activity.posts > 0 && `${t('home.footprint.posts')}:${activeCell.activity.posts} `}
-              {activeCell.activity.daily > 0 && `${t('home.footprint.daily')}:${activeCell.activity.daily} `}
-              {activeCell.activity.moments > 0 && `${t('home.footprint.moments')}:${activeCell.activity.moments} `}
-              <span className="text-hud-strong">| {t('home.footprint.total')}:{activeCell.activity.total}</span>
-            </span>
-          ) : (
-            <span className="text-hud-muted">{t('home.footprint.noActivity')}</span>
-          )}
-        </div>
-      )}
-
-      <div className="overflow-hidden p-1">
-        <div className="grid grid-cols-[repeat(52,1fr)] gap-[2px]">
+      <div className="p-1">
+        <div className="grid touch-pan-y grid-flow-col grid-cols-[repeat(52,1fr)] grid-rows-7 gap-[2px]"
+          onPointerDown={event => {
+            if (event.pointerType === 'touch') event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={selectTouch} onPointerUp={selectTouch}>
           {weeks.map((week, weekIndex) =>
             week.map((day, dayIndex) => {
               const key = `${weekIndex}-${dayIndex}`;
-              const intensity = day.activity ? getIntensityClass(day.activity.total) : 'bg-hud/[0.03]';
+              const intensity = getIntensityClass(day.activity?.total ?? 0);
               const isSelected = selectedCell?.date === day.date;
               const label = day.activity
                 ? `${day.date} ${t('home.footprint.total')}:${day.activity.total}`
@@ -130,10 +116,21 @@ export function ActivityHeatmap({ activities, showPreviewInTitle = false }: Heat
                   className={`block min-h-0 min-w-0 w-full aspect-square rounded-[1px] border-0 p-0 transition-colors duration-300 cursor-pointer hover:ring-1 hover:ring-hud-line focus-visible:outline-1 focus-visible:outline-hud-strong ${
                     isSelected ? 'ring-1 ring-hud-strong' : ''
                   } ${intensity}`}
-                  onMouseEnter={() => setHoveredCell(day)}
+                  onPointerEnter={e => { if (e.pointerType === 'mouse') setHoveredCell(day); }}
                   onMouseLeave={() => setHoveredCell(null)}
                   onFocus={() => setHoveredCell(day)}
                   onBlur={() => setHoveredCell(null)}
+                  onKeyDown={e => {
+                    const step = ({ ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[e.key];
+                    if (!step) return;
+                    e.preventDefault();
+                    const index = weekIndex * 7 + dayIndex + step;
+                    const next = weeks[Math.floor(index / 7)]?.[index % 7];
+                    if (next) {
+                      setSelectedCell(next);
+                      (e.currentTarget.parentElement?.children[index] as HTMLElement)?.focus();
+                    }
+                  }}
                   onClick={() => setSelectedCell((current) => (current?.date === day.date ? null : day))}
                 />
               );
@@ -142,15 +139,17 @@ export function ActivityHeatmap({ activities, showPreviewInTitle = false }: Heat
         </div>
       </div>
 
-      <div className="mt-3 flex justify-between items-center text-[10px] font-mono text-hud-muted uppercase tracking-normal">
-        <span>{t('home.footprint.totalActivities')}: {totalActivities}</span>
-        <span>{t('home.footprint.past52Weeks')}</span>
+      <div role="status" className="mt-3 flex min-h-4 items-center justify-between gap-1 font-mono text-[11px] text-hud-muted">
+        {activeCell ? (
+          <span className="text-hud-link">
+            {activeCell.date} · {activeCell.activity ?
+              (['posts','daily','moments'] as const).filter(k => activeCell.activity![k])
+                .map(k => t('home.footprint.' + k) + ' ' + activeCell.activity![k]).join(' · ')
+              : t('home.footprint.noActivity')}
+          </span>
+        ) : <span>{t('home.footprint.totalActivities')} · {totalActivities}</span>}
+        <span className={activeCell ? 'hidden sm:inline' : ''}>{t('home.footprint.past52Weeks')}</span>
       </div>
     </div>
   );
-}
-
-// 导出空的 Preview 组件以保持兼容性
-export function ActivityHeatmapPreview() {
-  return null;
 }

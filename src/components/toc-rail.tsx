@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowUp, ListTree, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 type TocItem = {
@@ -65,6 +65,9 @@ function buildVisibleSet(items: TocItem[], activeId: string | null) {
 
 export default function TocRail({ toc, embedded = false, containerRef, revealOnHover = false }: TocRailProps) {
   const t = useTranslations('aria');
+  const posts = useTranslations('posts');
+  const menu = useRef<HTMLDetailsElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [canScrollUp, setCanScrollUp] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
@@ -73,7 +76,6 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (toc.length === 0) return;
     // 嵌入预览时跟随容器滚动；否则跟随 window。
     const scroller: HTMLElement | Window = containerRef?.current ?? window;
     const container = containerRef?.current ?? null;
@@ -86,11 +88,20 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
         if (!revealOnHover) setIsRevealed(true);
         return;
       }
+      const body = document.querySelector('.reading-page .article');
+      if (body && progress.current) {
+        const end = body.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+        const ratio = Math.min(1, window.scrollY / Math.max(end, 1));
+        progress.current.style.transform = 'scaleX(' + ratio + ')';
+      }
       const titleBlock = document.querySelector('[data-post-title-block]');
       setIsRevealed(titleBlock ? titleBlock.getBoundingClientRect().bottom <= 0 : window.scrollY > 0);
     };
 
     update();
+    const body = !embedded && document.querySelector('.reading-page .article');
+    const observer = new ResizeObserver(update);
+    if (body) observer.observe(body);
 
     let ticking = false;
     const onScrollOrResize = () => {
@@ -107,6 +118,7 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
     window.addEventListener('hashchange', onScrollOrResize);
 
     return () => {
+      observer.disconnect();
       scroller.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
       window.removeEventListener('hashchange', onScrollOrResize);
@@ -149,7 +161,21 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
 
   const visibleSet = useMemo(() => buildVisibleSet(toc, activeId), [toc, activeId]);
 
-  if (toc.length === 0) return null;
+  useEffect(() => {
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (!menu.current?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.current.contains(e.target as Node)) menu.current.open = false;
+    };
+    if (embedded) return;
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [embedded]);
+
+  if (embedded && !toc.length) return null;
 
   // 嵌入预览：在容器内滚动到标题，而非触发 window 级 hash 跳转。
   const handleClick = (event: React.MouseEvent, id: string) => {
@@ -216,12 +242,37 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
     );
   }
 
+  const current = Math.max(0, toc.findIndex(item => item.id === activeId));
   return (
-    <nav
-      className={`toc-rail hidden ${embedded ? 'xl:flex toc-rail-embedded' : 'md:flex'} ${isRevealed ? 'is-revealed' : ''}`}
+    <>
+      {!embedded && <>
+        <div ref={progress} aria-hidden className="reading-progress" />
+        {isRevealed && <button type="button" title={posts('top')} aria-label={posts('top')}
+          className={`fixed grid size-11 place-items-center text-hud ${toc.length ? 'top-[var(--bar-height)] right-2 z-[41] xl:top-auto xl:right-4' : 'right-4'} bottom-5 rounded-lg bg-card shadow-sm`}
+          onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>
+          <ArrowUp size={17} />
+        </button>}
+        {toc.length > 0 && <details ref={menu} className="compact-toc xl:hidden" hidden={!isRevealed}>
+          <summary className="mx-auto flex h-11 max-w-3xl cursor-pointer items-center gap-3 pr-14 pl-5 text-sm text-hud-strong">
+            <ListTree size={16} className="shrink-0" />
+            <span className="flex-1 truncate">{toc[current].text}</span>
+            <span className="font-mono text-xs text-hud-muted">{current + 1} / {toc.length}</span><ChevronDown size={14} />
+          </summary>
+          <nav aria-label={t('toc')} className="mx-auto max-h-[54dvh] max-w-3xl overflow-auto overscroll-contain pb-2">
+            {toc.map(item => <a href={'#' + encodeURIComponent(item.id)} key={item.id}
+              aria-current={activeId === item.id ? 'location' : undefined}
+              className="block py-3 pr-5 text-sm text-hud hover:bg-hud-soft aria-[current]:bg-hud-soft aria-[current]:font-semibold"
+              style={{ paddingLeft: 20 + (item.depth - 1) * 16 }}
+              onClick={() => { if (menu.current) menu.current.open = false; }}>{item.text}</a>)}
+          </nav>
+        </details>}
+      </>}
+      {toc.length > 0 && <nav
+      className={`toc-rail hidden ${embedded ? 'xl:flex toc-rail-embedded' : 'xl:flex'} ${isRevealed ? 'is-revealed' : ''}`}
       aria-label={t('toc')}
     >
       {railBody}
-    </nav>
+    </nav>}
+    </>
   );
 }

@@ -105,7 +105,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
             {/* Header */}
             <div className="flex items-center gap-2">
                 <div className="h-1 w-[1px] bg-hud-faint" />
-                <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-hud-dim">
+                <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-hud-muted">
                     {t('title')}
                 </span>
             </div>
@@ -126,7 +126,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                             <button
                                 type="button"
                                 onClick={() => setReplyTo(null)}
-                                className="text-[11px] font-mono text-hud-faint hover:text-hud-strong transition-colors"
+                                className="text-[11px] font-mono text-hud-muted hover:text-hud-strong transition-colors"
                             >
                                 {t('cancelReply')}
                             </button>
@@ -135,7 +135,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                     <div className="flex flex-col md:flex-row gap-5 md:gap-8">
 
                         <div className="flex-1 border-b border-hud-line pb-2 group focus-within:border-hud-line-strong transition-colors">
-                            <label className="text-[12px] font-mono text-hud-dim uppercase block mb-1 tracking-[0.18em]">
+                            <label className="text-[12px] font-mono text-hud-muted uppercase block mb-1 tracking-[0.18em]">
                                 {t('identity')}
                             </label>
                             <input
@@ -144,11 +144,11 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                                 onChange={(e) => setNickname(e.target.value)}
                                 required
                                 placeholder={t('nicknamePlaceholder')}
-                                className="bg-transparent w-full text-base font-mono text-hud-strong outline-none placeholder:text-hud-faint placeholder:text-[11px]"
+                                className="bg-transparent w-full text-base font-mono text-hud-strong outline-none placeholder:text-hud-muted placeholder:text-sm"
                             />
                         </div>
                         <div className="flex-1 border-b border-hud-line pb-2 group focus-within:border-hud-line-strong transition-colors">
-                            <label className="text-[12px] font-mono text-hud-dim uppercase block mb-1 tracking-[0.18em]">
+                            <label className="text-[12px] font-mono text-hud-muted uppercase block mb-1 tracking-[0.18em]">
                                 {t('contact.label')}
                             </label>
                             <input
@@ -156,13 +156,13 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                                 value={contact}
                                 onChange={(e) => setContact(e.target.value)}
                                 placeholder={t('contact.placeholder')}
-                                className="bg-transparent w-full text-base font-mono text-hud-strong outline-none placeholder:text-hud-faint placeholder:text-[11px]"
+                                className="bg-transparent w-full text-base font-mono text-hud-strong outline-none placeholder:text-hud-muted placeholder:text-sm"
                             />
                         </div>
                     </div>
 
                     <div className="border-b border-hud-line pb-2 group focus-within:border-hud-line-strong transition-colors">
-                        <label className="text-[12px] font-mono text-hud-dim uppercase block mb-1 tracking-[0.18em]">
+                        <label className="text-[12px] font-mono text-hud-muted uppercase block mb-1 tracking-[0.18em]">
                             {t('observation')}
                         </label>
                         <textarea
@@ -171,7 +171,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                             required
                             rows={2}
                             placeholder="..."
-                            className="bg-transparent w-full text-base font-mono text-hud-strong outline-none resize-none placeholder:text-hud-faint placeholder:text-[11px]"
+                            className="bg-transparent w-full text-base font-mono text-hud-strong outline-none resize-none placeholder:text-hud-muted placeholder:text-sm"
                         />
                     </div>
 
@@ -203,13 +203,13 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
             <div className="space-y-6 pt-2">
                 <div className="flex items-center gap-3">
                     <div className="h-px flex-1 bg-hud-line-soft" />
-                    <span className="text-[11px] font-mono text-hud-faint uppercase tracking-[0.24em]">{t('signalsReceived')}</span>
+                    <span className="text-[11px] font-mono text-hud-muted uppercase tracking-[0.24em]">{t('signalsReceived')}</span>
                     <div className="h-px flex-1 bg-hud-line-soft" />
                 </div>
 
                 {isLoading ? (
                     <div className="py-6 text-center">
-                        <span className="text-[11px] font-mono text-hud-faint animate-pulse italic">
+                        <span className="text-[11px] font-mono text-hud-muted animate-pulse italic">
                             {t('connecting')}
                         </span>
                     </div>
@@ -230,7 +230,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                                                 <span className={`text-sm font-bold uppercase tracking-[0.16em] ${comment.is_admin ? 'text-green-500/65' : 'text-hud-muted'}`}>
                                                     {comment.nickname} {comment.is_admin ? t('admin') : ''}
                                                 </span>
-                                                <span className="text-[11px] text-hud-faint font-mono italic">
+                                                <span className="text-[11px] text-hud-muted font-mono italic">
                                                     {new Date(comment.created_at).toLocaleDateString()} {new Date(comment.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                 </span>
                                                 <button
@@ -239,7 +239,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                                                         formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                                     }}
 
-                                                    className="text-[11px] font-mono text-hud-faint hover:text-hud-strong transition-colors opacity-0 group-hover:opacity-100"
+                                                    className="text-[11px] font-mono text-hud-muted hover:text-hud-strong transition-colors opacity-100 sm:opacity-70 group-hover:opacity-100"
                                                 >
                                                     {t('reply')}
                                                 </button>
@@ -261,7 +261,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                                                             <span className={`text-[13px] font-bold uppercase tracking-[0.16em] ${reply.is_admin ? 'text-green-500/60' : 'text-hud-muted'}`}>
                                                                 {reply.nickname} {reply.is_admin ? t('admin') : ''}
                                                             </span>
-                                                            <span className="text-[11px] text-hud-faint font-mono italic">
+                                                            <span className="text-[11px] text-hud-muted font-mono italic">
                                                                 {new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                             </span>
                                                         </div>
@@ -280,7 +280,7 @@ export default function Comments({ pageId, pageTitle }: CommentsProps) {
                 ) : (
 
                     <div className="py-10 text-center">
-                        <span className="text-[11px] font-mono text-hud-faint uppercase tracking-[0.24em] italic">
+                        <span className="text-[11px] font-mono text-hud-muted uppercase tracking-[0.24em] italic">
                             {t('noSignals')}
                         </span>
                     </div>

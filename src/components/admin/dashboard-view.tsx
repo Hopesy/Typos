@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useState } from 'react';
+import type { VisitStats } from '@/lib/visit-stats';
+import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { FiEdit3, FiList, FiTerminal, FiTrendingUp } from 'react-icons/fi';
 
@@ -17,18 +18,6 @@ export type DashboardData = {
 };
 
 type ChartRange = '7d' | '30d';
-
-const visitorSeries: Record<ChartRange, number[]> = {
-  '7d': [18, 24, 21, 32, 27, 15, 17],
-  '30d': [6, 9, 7, 12, 15, 10, 18, 22, 19, 16, 28, 24, 31, 35, 29, 25, 20, 26, 33, 38, 34, 41, 37, 44, 39, 31, 27, 25, 18, 17],
-};
-
-const viewSeries: Record<ChartRange, number[]> = {
-  '7d': [72, 95, 88, 136, 121, 148, 167],
-  '30d': [31, 44, 38, 52, 65, 58, 73, 90, 86, 78, 96, 104, 118, 132, 126, 119, 101, 116, 135, 151, 148, 163, 156, 174, 168, 143, 132, 128, 118, 167],
-};
-
-const totalVisits = 1475;
 
 const formatMetric = (value: number) => new Intl.NumberFormat('en-US').format(value);
 
@@ -71,16 +60,16 @@ function TrendChart({
   const gradientId = `trend-area-${useId()}`;
   const { line, area, points, max } = buildChartPath(values);
   const latest = values[values.length - 1] || 0;
-  const previous = values[values.length - 2] || latest;
+  const previous = values[values.length - 2] ?? latest;
   const delta = latest - previous;
   const grid = [0.2, 0.4, 0.6, 0.8];
 
   return (
-    <section className="rounded-[4px] border border-neutral-900 bg-neutral-950/80 p-5 shadow-sm">
-      <div className="mb-5 flex items-start justify-between gap-4">
+    <section className="rounded-lg border border-neutral-800 bg-neutral-950/80 p-5 shadow-sm">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-neutral-200">{title}</h2>
-          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-600">
+          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-hud-muted">
             {t.rich(latestKey, {
               value: formatMetric(latest),
               strong: (chunks) => <span className="text-neutral-400">{chunks}</span>,
@@ -96,7 +85,8 @@ function TrendChart({
               key={option}
               type="button"
               onClick={() => onRangeChange(option)}
-              className={`h-7 rounded-[3px] px-3 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors ${range === option ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:text-neutral-300'}`}
+              aria-pressed={range === option}
+              className={`h-9 whitespace-nowrap rounded-[3px] px-3 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors ${range === option ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:text-neutral-300'}`}
             >
               {option === '7d' ? t('range7d') : t('range30d')}
             </button>
@@ -115,21 +105,30 @@ function TrendChart({
           return <line key={lineY} x1="30" x2="610" y1={y} y2={y} stroke="var(--admin-grid)" strokeWidth="1" />;
         })}
         <line x1="30" x2="610" y1="180" y2="180" stroke="var(--admin-line-strong)" strokeWidth="1" />
-        <text x="8" y="35" className="fill-neutral-600 font-mono text-[10px]">{max}</text>
-        <text x="14" y="184" className="fill-neutral-600 font-mono text-[10px]">0</text>
+        <text x="8" y="35" className="fill-hud-muted font-mono text-[10px]">{max}</text>
+        <text x="14" y="184" className="fill-hud-muted font-mono text-[10px]">0</text>
         <path d={area} fill={`url(#${gradientId})`} />
         <path d={line} fill="none" stroke="#75a7ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         {points.map(([x, y], index) => (
           <circle key={`${x}-${y}`} cx={x} cy={y} r={index === points.length - 1 ? 4 : 2.5} fill="#75a7ff" stroke="var(--admin-bg)" strokeWidth="2" />
         ))}
-        <text x="30" y="205" className="fill-neutral-600 font-mono text-[10px]">{range === '7d' ? t('axis7dStart') : t('axis30dStart')}</text>
-        <text x="566" y="205" className="fill-neutral-600 font-mono text-[10px]">{t('axisToday')}</text>
+        <text x="30" y="205" className="fill-hud-muted font-mono text-[10px]">{range === '7d' ? t('axis7dStart') : t('axis30dStart')}</text>
+        <text x="566" y="205" className="fill-hud-muted font-mono text-[10px]">{t('axisToday')}</text>
       </svg>
     </section>
   );
 }
 
-export function DashboardView({ data, loading }: { data: DashboardData; loading: boolean }) {
+export function DashboardView({ data, loading, initialStats }: { data: DashboardData; loading: boolean; initialStats?: VisitStats }) {
+  const [stats, setStats] = useState<VisitStats | null | undefined>(initialStats);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/visits', { signal: controller.signal, cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null)
+      .then(result => { if (!controller.signal.aborted) setStats(result); })
+      .catch(() => { if (!controller.signal.aborted) setStats(null); });
+    return () => controller.abort();
+  }, []);
   const tr = useTranslations('admin');
   const [visitorRange, setVisitorRange] = useState<ChartRange>('7d');
   const [viewRange, setViewRange] = useState<ChartRange>('7d');
@@ -140,25 +139,26 @@ export function DashboardView({ data, loading }: { data: DashboardData; loading:
     { label: tr('dash.posts.label'), value: postCount, meta: tr('dash.posts.meta'), icon: <FiEdit3 className="h-4 w-4" /> },
     { label: tr('dash.words.label'), value: totalWords, meta: tr('dash.words.meta'), icon: <FiTerminal className="h-4 w-4" /> },
     { label: tr('dash.total.label'), value: totalContent, meta: tr('dash.total.meta'), icon: <FiList className="h-4 w-4" /> },
-    { label: tr('dash.visits.label'), value: totalVisits, meta: tr('dash.visits.meta'), icon: <FiTrendingUp className="h-4 w-4" /> },
+    { label: tr('dash.visits.label'), value: stats?.total, meta: stats ? tr('dash.visits.meta', { count: stats.views.at(-1) ?? 0 }) : tr(stats === null ? 'chart.unavailable' : 'checking'), icon: <FiTrendingUp className="h-4 w-4" /> },
   ];
 
   return (
     <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-500">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map((card) => (
-          <section key={card.label} className="relative overflow-hidden rounded-[4px] border border-neutral-900 bg-neutral-950 p-5 shadow-sm">
+          <section key={card.label} className="relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 p-5 shadow-sm">
             <div className="absolute right-4 top-4 text-neutral-700">{card.icon}</div>
             <p className="text-sm font-bold text-neutral-500">{card.label}</p>
-            <div className="mt-5 text-4xl font-semibold tracking-tight text-neutral-100">{loading ? '...' : formatMetric(card.value)}</div>
-            <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-600">{card.meta}</p>
+            <div className="mt-5 text-2xl sm:text-4xl font-semibold tracking-tight text-neutral-100">{loading ? '...' : card.value === undefined ? '—' : formatMetric(card.value)}</div>
+            <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-hud-muted">{card.meta}</p>
           </section>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <TrendChart title={tr('chart.visitors')} range={visitorRange} onRangeChange={setVisitorRange} values={visitorSeries[visitorRange]} latestKey="latestPeople" />
-        <TrendChart title={tr('chart.views')} range={viewRange} onRangeChange={setViewRange} values={viewSeries[viewRange]} latestKey="latestTimes" />
-      </div>
+      {stats && <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <TrendChart title={tr('chart.visitors')} range={visitorRange} onRangeChange={setVisitorRange} values={stats.browsers.slice(visitorRange === '7d' ? -7 : -30)} latestKey="latestPeople" />
+        <TrendChart title={tr('chart.views')} range={viewRange} onRangeChange={setViewRange} values={stats.views.slice(viewRange === '7d' ? -7 : -30)} latestKey="latestTimes" />
+      </div>}
+      {stats && <p className="text-xs text-hud-muted">{tr('chart.note')}</p>}
     </div>
   );
 }

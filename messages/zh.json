@@ -1,4 +1,31 @@
 {
+  "compose": {
+    "settings": "文章设置",
+    "write": "写作",
+    "preview": "预览",
+    "split": "调整编辑与预览宽度",
+    "saved": "草稿已存至本机",
+    "pending": "正在保存草稿…",
+    "failed": "草稿保存失败，请及时发布或备份",
+    "restore": "检测到这篇文章的本地草稿，是否恢复？取消后保留草稿，继续修改将替换它。",
+    "leave": "文章有尚未发布的修改，确认离开编辑器？",
+    "more": "更多操作",
+    "replace": "导入文件会替换本地新文章草稿。继续吗？",
+    "discard": "丢弃草稿",
+    "confirmDiscard": "丢弃本地草稿，恢复到上次保存的内容？",
+    "placeholder": "输入文章标题",
+    "blank": "开始写作后，这里会显示预览",
+    "private": "私密",
+    "public": "公开",
+    "heading": "二级标题",
+    "subheading": "三级标题",
+    "item": "列表项",
+    "image": "图片描述",
+    "insertImage": "插入图片",
+    "codeBlock": "代码块",
+    "link": "链接文字",
+    "code": "代码"
+  },
   "nav": {
     "home": "首页",
     "posts": "合集",
@@ -59,40 +86,34 @@
   },
   "about": {
     "label": "关于本站",
-    "intel": {
-      "title": "站点含义",
-      "body": [
-        "在这个信息的荒原中，此站点旨在作为一个极简的锚点。",
-        "名字源于对效率与留白的某种执念，或者仅仅是一个随机生成的 ID。",
-        "我们在此记录碎片，在黑暗中寻找微弱的逻辑连线。"
-      ]
-    },
-    "core": {
-      "title": "搭建环境",
-      "body": [
-        "核心引擎基于 Next.js 15+ 构建，采用最新的 React Server Components 架构。",
-        "视觉层由 Tailwind CSS v4 驱动，融合了战术 HUD 与 8-bit 像素美学。",
-        "部署于 Cloudflare 边缘节点，确保数据流的高速传输与稳定。"
-      ]
-    },
-    "build": {
-      "title": "搭建过程",
-      "body": [
-        "本项目从 0 开始搭建，使用 ReactBits 组件库的设计。",
-        "全过程在 Warp 环境下完成，期间借助 Manus 生成初始 UI 原型。",
-        "在 AI 生成的基础上进行手工操作与逻辑重构，以确保视觉的独特性。"
-      ]
-    },
-    "comm": {
-      "title": "通信协议"
-    }
+    "intro": "这里是 Hopesy 的个人站点。我在这里整理开发笔记、分享自己的工具，也收集日常灵感和照片。",
+    "now": "最近在做",
+    "projects": "我的项目",
+    "stack": "技术栈",
+    "contact": "联系我",
+    "log": "更新记录",
+    "notes": "阅读笔记"
   },
   "posts": {
     "all": "全部",
     "notFound": "文章未找到",
-    "searchPlaceholder": "搜索文章标题或内容...",
+    "searchPlaceholder": "搜索标题、摘要或正文",
     "clear": "清除",
-    "noResults": "未找到匹配的文章"
+    "noResults": "未找到匹配的文章",
+    "viewCards": "卡片视图",
+    "viewTimeline": "列表视图",
+    "recent": "按最近更新排序",
+    "year": "按发布年份分组",
+    "searching": "正在搜索正文…",
+    "limited": "正文搜索暂时不可用，已显示标题和摘要匹配结果",
+    "results": "找到 {count} 篇文章",
+    "empty": "还没有公开文章",
+    "minutes": "约 {count} 分钟",
+    "prev": "上一篇",
+    "next": "下一篇",
+    "top": "回到顶部",
+    "archive": "合集",
+    "more": "相邻文章"
   },
   "daily": {
     "logPrefix": "日志",
@@ -106,13 +127,21 @@
     "viewCards": "卡片视图",
     "noResults": "未找到匹配的碎片",
     "empty": "暂无碎片记录",
-    "totalFragments": "片段总数"
+    "totalFragments": "片段总数",
+    "back": "返回卡片"
   },
   "moments": {
     "noImage": "暂无图片",
     "alt": "瞬间",
     "endOfStream": "流已结束",
-    "totalFragments": "片段总数"
+    "totalFragments": "片段总数",
+    "relaxed": "舒展",
+    "standard": "标准",
+    "compact": "紧凑",
+    "empty": "还没有照片",
+    "previous": "上一张",
+    "next": "下一张",
+    "views": "浏览 {count} 次"
   },
   "comments": {
     "title": "终端评论系统",
@@ -149,13 +178,17 @@
     "themeToLight": "切换到亮色主题",
     "themeToDark": "切换到暗色主题",
     "toc": "文章目录",
-    "langSwitch": "Switch to English"
+    "langSwitch": "Switch to English",
+    "loading": "加载中",
+    "failed": "页面暂时加载失败",
+    "retry": "重新加载"
   },
   "markdown": {
     "copyCode": "复制代码",
     "copied": "已复制",
     "expandAll": "展开全部",
-    "collapseCode": "收起代码"
+    "collapseCode": "收起代码",
+    "wrap": "自动换行"
   },
   "carousel": {
     "view": "查看 →"
@@ -207,12 +240,14 @@
       "posts": { "label": "文章数", "meta": "文章档案" },
       "words": { "label": "总字数", "meta": "Markdown 字符" },
       "total": { "label": "总内容数", "meta": "文章 + 日常 + 瞬间" },
-      "visits": { "label": "总访问量", "meta": "今日新增 167 次" }
+      "visits": { "label": "总访问量", "meta": "今日 {count} 次" }
     },
     "chart": {
-      "visitors": "访客趋势图",
+      "unavailable": "统计暂不可用",
+      "note": "按北京时间统计。每次打开前台页面计一次浏览，同一浏览器每天首次访问计一次访客，清除本地记录会影响估算。",
+      "visitors": "每日访问浏览器估算",
       "views": "访问量趋势图",
-      "latestPeople": "最新: <strong>{value} 人</strong>",
+      "latestPeople": "今日 <strong>{value} 个</strong>",
       "latestTimes": "最新: <strong>{value} 次</strong>",
       "range7d": "近一周",
       "range30d": "近30天",

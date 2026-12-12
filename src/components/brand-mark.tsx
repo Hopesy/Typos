@@ -32,6 +32,7 @@ export function BrandWordmark({
     <Image
       src="/brand/typos/typos-lettering.svg"
       alt={alt}
+      loading="eager"
       width={1600}
       height={360}
       className={cn("h-auto w-24 shrink-0 dark:invert", className)}

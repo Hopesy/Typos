@@ -3,18 +3,11 @@ import { PostsContent } from "@/components/posts-content";
 
 export const dynamic = 'force-dynamic';
 
-interface Post {
-  slug: string;
-  title: string;
-  date: string;
-  description: string;
-}
-
 export default async function PostsPage() {
-  const posts = await getAllPosts() as Post[];
+  const posts = await getAllPosts();
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-8">
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
       <PostsContent initialPosts={posts} />
     </div>
   );

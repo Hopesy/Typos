@@ -1,4 +1,31 @@
 {
+  "compose": {
+    "settings": "Settings",
+    "write": "Write",
+    "preview": "Preview",
+    "split": "Resize editor and preview",
+    "saved": "Saved on this device",
+    "pending": "Saving draft…",
+    "failed": "Local storage failed. Publish or back up your draft.",
+    "restore": "Restore the local draft? If you cancel, your next edit will replace it.",
+    "leave": "Leave the editor with unpublished changes?",
+    "more": "More actions",
+    "replace": "Replace the local new-post draft with this import?",
+    "discard": "Discard draft",
+    "confirmDiscard": "Discard the local draft and return to the saved version?",
+    "placeholder": "Article title",
+    "blank": "Start writing to preview your post.",
+    "private": "Private",
+    "public": "Public",
+    "heading": "Heading 2",
+    "subheading": "Heading 3",
+    "item": "List item",
+    "image": "Image description",
+    "insertImage": "Insert image",
+    "codeBlock": "Code block",
+    "link": "Link text",
+    "code": "Code"
+  },
   "nav": {
     "home": "Home",
     "posts": "Posts",
@@ -59,40 +86,34 @@
   },
   "about": {
     "label": "About page",
-    "intel": {
-      "title": "Site Meaning",
-      "body": [
-        "In this wasteland of information, this site is meant to be a minimal anchor.",
-        "Its name comes from an obsession with efficiency and whitespace — or perhaps just a randomly generated ID.",
-        "Here we record fragments, searching for faint logical connections in the dark."
-      ]
-    },
-    "core": {
-      "title": "Tech Stack",
-      "body": [
-        "The core engine is built on Next.js 15+, using the latest React Server Components architecture.",
-        "The visual layer is powered by Tailwind CSS v4, blending tactical HUD with 8-bit pixel aesthetics.",
-        "Deployed on Cloudflare edge nodes for fast, stable data streaming."
-      ]
-    },
-    "build": {
-      "title": "Build Process",
-      "body": [
-        "This project was built from scratch, using designs from the ReactBits component library.",
-        "The whole process was done in Warp, with Manus generating the initial UI prototype.",
-        "Manual work and logic refactoring were layered on top of the AI output to keep the visuals distinct."
-      ]
-    },
-    "comm": {
-      "title": "Comm Protocol"
-    }
+    "intro": "I’m Hopesy. This is where I keep development notes, share my tools, and collect everyday ideas and photos.",
+    "now": "Currently",
+    "projects": "Projects",
+    "stack": "Built with",
+    "contact": "Contact",
+    "log": "Changelog",
+    "notes": "Read notes"
   },
   "posts": {
     "all": "All",
     "notFound": "Post not found",
-    "searchPlaceholder": "Search by title or content...",
+    "searchPlaceholder": "Search titles, summaries and text",
     "clear": "CLEAR",
-    "noResults": "No matching articles found"
+    "noResults": "No matching articles found",
+    "viewCards": "Card view",
+    "viewTimeline": "List view",
+    "recent": "Sort by latest update",
+    "year": "Group by publication year",
+    "searching": "Searching full text…",
+    "limited": "Full text unavailable. Showing title and summary matches.",
+    "results": "{count} results",
+    "empty": "No public posts yet",
+    "minutes": "{count} min read",
+    "prev": "Previous",
+    "next": "Next",
+    "top": "Back to top",
+    "archive": "Posts",
+    "more": "Adjacent posts"
   },
   "daily": {
     "logPrefix": "LOG",
@@ -106,13 +127,21 @@
     "viewCards": "Card view",
     "noResults": "No matching fragments",
     "empty": "No_Fragments_Logged",
-    "totalFragments": "Total_Fragments"
+    "totalFragments": "Total_Fragments",
+    "back": "Back to cards"
   },
   "moments": {
     "noImage": "No Image",
     "alt": "Moment",
     "endOfStream": "End_of_Stream",
-    "totalFragments": "Total_Fragments"
+    "totalFragments": "Total_Fragments",
+    "relaxed": "Spacious",
+    "standard": "Standard",
+    "compact": "Compact",
+    "empty": "No photos yet",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "views": "{count} views"
   },
   "comments": {
     "title": "Terminal Comments",
@@ -149,13 +178,17 @@
     "themeToLight": "Switch to light theme",
     "themeToDark": "Switch to dark theme",
     "toc": "Table of contents",
-    "langSwitch": "切换到中文"
+    "langSwitch": "切换到中文",
+    "loading": "Loading",
+    "failed": "This page could not load",
+    "retry": "Try again"
   },
   "markdown": {
     "copyCode": "Copy code",
     "copied": "Copied",
     "expandAll": "Expand all",
-    "collapseCode": "Collapse code"
+    "collapseCode": "Collapse code",
+    "wrap": "Wrap lines"
   },
   "carousel": {
     "view": "View →"
@@ -207,10 +240,12 @@
       "posts": { "label": "Posts", "meta": "Post archive" },
       "words": { "label": "Total words", "meta": "Markdown chars" },
       "total": { "label": "Total content", "meta": "Posts + Daily + Moments" },
-      "visits": { "label": "Total visits", "meta": "+167 today" }
+      "visits": { "label": "Total visits", "meta": "{count} today" }
     },
     "chart": {
-      "visitors": "Visitor Trend",
+      "unavailable": "Statistics unavailable",
+      "note": "Days use UTC+8. Public page opens count as views. Daily browsers are estimated using the first visit per browser and day.",
+      "visitors": "Estimated daily browsers",
       "views": "Page View Trend",
       "latestPeople": "Latest: <strong>{value}</strong>",
       "latestTimes": "Latest: <strong>{value}</strong>",

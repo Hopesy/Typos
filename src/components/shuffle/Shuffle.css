@@ -3,15 +3,14 @@
   white-space: normal;
   word-wrap: break-word;
   will-change: transform;
-  line-height: 1.18;
+  line-height: inherit;
   visibility: hidden;
   cursor: default;
 }
 
 .hero-title-style {
   max-width: 100%;
-  font-size: clamp(2.15rem, 13vw, 4rem);
-  font-family: var(--font-press-start), 'Press Start 2P', system-ui;
+  font-size: min(8vw, 4rem);
   line-height: 1.18;
   overflow-wrap: anywhere;
   text-transform: uppercase;
@@ -19,11 +18,15 @@
 
 .hero-subtitle-style {
   max-width: 100%;
-  font-size: clamp(0.75rem, 3.2vw, 1.125rem);
-  font-family: var(--font-press-start), 'Press Start 2P', system-ui;
+  font-size: min(3.2vw, 1rem);
+  color: var(--hud);
   line-height: 1.6;
   text-transform: uppercase;
 }
+
+.hero-title-style, .hero-subtitle-style { position: relative; }
+.pixel-fallback:has(+ .is-ready) { visibility: hidden; }
+.pixel-fallback + .shuffle-parent { position: absolute; inset: 0; white-space: nowrap; }
 
 .shuffle-parent.is-ready {
   visibility: visible;

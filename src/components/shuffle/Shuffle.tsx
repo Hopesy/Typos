@@ -7,7 +7,6 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText as GSAPSplitText } from 'gsap/SplitText';
 import { useGSAP } from '@gsap/react';
-import './Shuffle.css';
 
 gsap.registerPlugin(ScrollTrigger, GSAPSplitText, useGSAP);
 
@@ -270,9 +269,12 @@ const Shuffle = ({
         wrappersRef.current.forEach(w => {
           const strip = w.firstElementChild;
           if (!strip) return;
-          const real = strip.querySelector('[data-orig="1"]');
+          const real = strip.querySelector<HTMLElement>('[data-orig="1"]');
           if (!real) return;
           strip.replaceChildren(real);
+          // 动画结束后释放测量宽度，让像素字随视口缩放。
+          w.style.width = '';
+          real.style.width = '';
           (strip as HTMLElement).style.transform = 'none';
           (strip as HTMLElement).style.willChange = 'auto';
         });

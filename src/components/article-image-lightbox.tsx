@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ZoomIn, ZoomOut, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 type LightboxImage = {
@@ -10,38 +10,44 @@ type LightboxImage = {
   caption: string;
 };
 
-const IMAGE_SELECTOR = '.article img';
+const IMAGE_SELECTOR = '.article img:not(.article-bookmark img), .moments-gallery img';
+
+function describe(candidate: HTMLImageElement): LightboxImage {
+  const caption = candidate.closest('figure')?.querySelector('figcaption');
+  const text = caption ? Array.from(caption.childNodes, node => node.textContent?.trim()).filter(Boolean).join(' · ') : '';
+  return { src: candidate.currentSrc || candidate.src, alt: candidate.alt, caption: text };
+}
 
 export default function ArticleImageLightbox() {
   const tr = useTranslations('imageViewer');
+  const gallery = useTranslations('moments');
   const [image, setImage] = useState<LightboxImage | null>(null);
   const [showActualSize, setShowActualSize] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLImageElement | null>(null);
+  const [slides, setSlides] = useState<HTMLImageElement[]>([]);
+  const touch = useRef(0);
+  const isOpen = !!image;
+
+  const step = useCallback((direction: number) => {
+    if (slides.length < 2 || !triggerRef.current) return;
+    const index = (slides.indexOf(triggerRef.current) + direction + slides.length) % slides.length;
+    const target = slides[index];
+    triggerRef.current = target;
+    setShowActualSize(false);
+    setImage(describe(target));
+  }, [slides]);
 
   useEffect(() => {
-    const prepareImages = (root: ParentNode = document) => {
-      root.querySelectorAll<HTMLImageElement>(IMAGE_SELECTOR).forEach((candidate) => {
-        if (candidate.dataset.imageLightboxReady === 'true') return;
-        candidate.dataset.imageLightboxReady = 'true';
-        candidate.tabIndex = 0;
-        candidate.setAttribute('role', 'button');
-        candidate.setAttribute(
-          'aria-label',
-          candidate.alt ? `${tr('open')}: ${candidate.alt}` : tr('open')
-        );
-      });
-    };
-
     const openImage = (candidate: HTMLImageElement) => {
       const src = candidate.currentSrc || candidate.src;
       if (!src) return;
 
       triggerRef.current = candidate;
-      const figure = candidate.closest('figure');
-      const caption = figure?.querySelector('figcaption')?.textContent?.trim() || '';
+      const group = candidate.closest('.moments-gallery');
+      setSlides(group ? Array.from(group.querySelectorAll<HTMLImageElement>('img')) : []);
       setShowActualSize(false);
-      setImage({ src, alt: candidate.alt || '', caption });
+      setImage(describe(candidate));
     };
 
     const handleClick = (event: MouseEvent) => {
@@ -61,36 +67,16 @@ export default function ArticleImageLightbox() {
       openImage(target);
     };
 
-    prepareImages();
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        mutation.addedNodes.forEach((node) => {
-          if (!(node instanceof Element)) return;
-          if (node.matches(IMAGE_SELECTOR)) prepareImages(node.parentElement ?? document);
-          else prepareImages(node);
-        });
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-
     document.addEventListener('click', handleClick);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      observer.disconnect();
       document.removeEventListener('click', handleClick);
       document.removeEventListener('keydown', handleKeyDown);
-      document.querySelectorAll<HTMLImageElement>(`${IMAGE_SELECTOR}[data-image-lightbox-ready="true"]`)
-        .forEach((candidate) => {
-          delete candidate.dataset.imageLightboxReady;
-          candidate.removeAttribute('role');
-          candidate.removeAttribute('aria-label');
-          candidate.removeAttribute('tabindex');
-        });
     };
-  }, [tr]);
+  }, []);
 
   useEffect(() => {
-    if (!image) return;
+    if (!isOpen) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -98,6 +84,8 @@ export default function ArticleImageLightbox() {
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setImage(null);
+      if (event.key === 'ArrowLeft') step(-1);
+      if (event.key === 'ArrowRight') step(1);
     };
     window.addEventListener('keydown', handleEscape);
 
@@ -106,13 +94,18 @@ export default function ArticleImageLightbox() {
       window.removeEventListener('keydown', handleEscape);
       triggerRef.current?.focus();
     };
-  }, [image]);
+  }, [isOpen, step]);
 
   if (!image) return null;
 
   return (
     <div
       className="fixed inset-0 z-[160] flex flex-col bg-black/92 text-neutral-200 backdrop-blur-md animate-in fade-in duration-150"
+      onTouchStart={e => { touch.current = e.touches[0].clientX; }}
+      onTouchEnd={e => {
+        const distance = touch.current - e.changedTouches[0].clientX;
+        if (!showActualSize && Math.abs(distance) > 55) step(Math.sign(distance));
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={tr('dialogLabel')}
@@ -124,7 +117,11 @@ export default function ArticleImageLightbox() {
         <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-neutral-400">
           {image.caption || image.alt || tr('dialogLabel')}
         </span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {slides.length > 1 && <>
+            <button className="grid size-10 place-items-center" type="button" aria-label={gallery('previous')} onClick={() => step(-1)}><ChevronLeft size={19} /></button>
+            <button className="grid size-10 place-items-center" type="button" aria-label={gallery('next')} onClick={() => step(1)}><ChevronRight size={19} /></button>
+          </>}
           <button
             type="button"
             onClick={() => setShowActualSize((value) => !value)}

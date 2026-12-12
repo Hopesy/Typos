@@ -70,6 +70,14 @@ export async function getAllPosts(): Promise<PostListItem[]> {
   return results;
 }
 
+// 只返回匹配的公开 slug，避免将所有正文发送到浏览器。
+export async function searchPublishedPosts(db: Database, query: string): Promise<string[]> {
+  const { results } = await db.prepare(
+    "SELECT slug FROM posts WHERE admin_only = 0 AND instr(lower(content), lower(?)) > 0"
+  ).bind(query).all<{ slug: string }>();
+  return results.map(row => row.slug);
+}
+
 export async function getPostBySlug(slug: string): Promise<PostDetail> {
   const db = await getDatabase();
   if (!db) {

@@ -10,7 +10,8 @@ test('dashboard chart paint references remain valid and geometry stays the same 
   for (const [locale, messages] of [['zh', zh], ['en', en]] as const) {
     const html = renderToStaticMarkup(
       <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Shanghai">
-        <DashboardView data={{ posts: [], daily: [], moments: [] }} loading={false} />
+        <DashboardView data={{ posts: [], daily: [], moments: [] }} loading={false}
+          initialStats={{ total: 17, views: [1, 2, 3, 2, 1, 5, 3], browsers: [1, 2, 2, 1, 0, 2, 2] }} />
       </NextIntlClientProvider>
     );
     const charts = [...html.matchAll(/<svg\b[^>]*role="img"[^>]*>[\s\S]*?<\/svg>/g)].map(match => match[0]);

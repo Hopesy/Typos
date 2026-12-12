@@ -9,17 +9,6 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import ArticleImageLightbox from "@/components/article-image-lightbox";
 
-const pressStart2P = localFont({
-  variable: "--font-press-start",
-  src: [
-    {
-      path: "../../public/overpass-desktop-fonts/overpass-mono/overpass-mono-bold.otf",
-      weight: "700",
-      style: "normal",
-    },
-  ],
-});
-
 const geistSans = localFont({
   variable: "--font-geist-sans",
   src: [
@@ -116,7 +105,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} antialiased min-h-screen flex flex-col relative bg-background`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen flex flex-col relative bg-background`}
       >
         <NextIntlClientProvider>
           <Header />

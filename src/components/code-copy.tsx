@@ -52,11 +52,21 @@ export default function CodeCopy() {
       };
 
       button.addEventListener('click', onClick);
-      pre.appendChild(button);
+      const wrap = document.createElement('button');
+      wrap.type = 'button';
+      wrap.className = 'code-copy-btn code-wrap-btn';
+      wrap.title = t('wrap');
+      wrap.setAttribute('aria-label', t('wrap'));
+      wrap.setAttribute('aria-pressed', 'false');
+      wrap.textContent = '↵';
+      wrap.onclick = () => wrap.setAttribute('aria-pressed', String(pre.classList.toggle('wrap-lines')));
+      pre.append(wrap, button);
 
       cleanups.push(() => {
         if (resetTimer) clearTimeout(resetTimer);
         button.removeEventListener('click', onClick);
+        wrap.remove();
+        pre.classList.remove('wrap-lines');
         button.remove();
       });
     });

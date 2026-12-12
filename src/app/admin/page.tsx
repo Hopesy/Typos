@@ -45,6 +45,9 @@ import { DashboardView, type DashboardData } from '@/components/admin/dashboard-
 import { EditorContextMenu, type EditorContextAction, type EditorContextMenuState } from '@/components/admin/editor-context-menu';
 import { HomeManageView } from '@/components/admin/home-manage-view';
 import { MarkdownTools, type MdTool } from '@/components/admin/markdown-tools';
+import { PostWorkspace } from '@/components/admin/post-workspace';
+import { usePostDraft } from '@/components/admin/use-post-draft';
+import { ArticleBody } from '@/components/article-body';
 import { SidebarToggle } from '@/components/admin/sidebar-toggle';
 import { TokensView, type ApiToken } from '@/components/admin/tokens-view';
 import { buildPostDataFromMarkdown, createPostDraft, createPostEditData, downloadNameFromItem, type PostData } from '@/lib/admin-markdown';
@@ -158,12 +161,13 @@ async function readAdminApiError(response: Response): Promise<AdminApiErrorPaylo
 }
 
 const adminActionButtonClass = "h-8 items-center justify-center gap-1.5 border-neutral-800 bg-neutral-900 px-3 font-mono text-[10px] leading-none uppercase tracking-[0.18em] text-neutral-400 hover:bg-neutral-800 hover:text-white [&>svg]:shrink-0";
-const adminActionLabelClass = "hidden text-trim-caps sm:block";
+const adminActionLabelClass = "sr-only lg:not-sr-only lg:text-trim-caps";
 
 export default function AdminPage() {
     const postContentRef = useRef<HTMLTextAreaElement | null>(null);
     const postUploadInputRef = useRef<HTMLInputElement | null>(null);
     const tr = useTranslations('admin');
+    const compose = useTranslations('compose');
     const [isAuthorized, setIsAuthorized] = useState(false);
     const [password, setPassword] = useState('');
     const [authError, setAuthError] = useState<string | null>(null);
@@ -199,6 +203,8 @@ export default function AdminPage() {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
     const [isImmersiveMode, setIsImmersiveMode] = useState(false);
+    const [settings, setSettings] = useState<boolean | null>(null);
+    const draft = usePostDraft(isAuthorized && type === 'post' && viewMode === 'edit', currentFilename, postData);
 
     // 文章预览：在浏览器内复用文章页同一套渲染管线（renderArticle），
     // CPU 花在本机而非 Worker，规避 Cloudflare Free 套餐的 1102（见 docs/design/rendering.md）。
@@ -562,7 +568,7 @@ export default function AdminPage() {
         if (!source || !preview) return;
 
         const sync = (from: HTMLElement, to: HTMLElement) => {
-            if (scrollSyncLock.current) return;
+            if (scrollSyncLock.current || !from.clientHeight || !to.clientHeight) return;
             scrollSyncLock.current = true;
             const fromMax = from.scrollHeight - from.clientHeight;
             const toMax = to.scrollHeight - to.clientHeight;
@@ -843,7 +849,8 @@ export default function AdminPage() {
         if (type === 'comment' || type === 'dashboard') return;
 
         if (type === 'post') {
-            const nextPostData = createPostEditData(item, currentPostDate());
+            const nextPostData = draft.open(createPostEditData(item, currentPostDate()), item.filename);
+            setSettings(null);
             setPostData(nextPostData);
             resetPostContentHistory(nextPostData.content);
             setIsSlugModified(true);
@@ -869,9 +876,12 @@ export default function AdminPage() {
     };
 
     const resetPostEditorState = () => {
-        setPostData(createPostDraft(currentPostDate()));
-        resetPostContentHistory('');
-        setIsSlugModified(false);
+        const initial = createPostDraft(currentPostDate());
+        const next = draft.open(initial, null);
+        setSettings(null);
+        setPostData(next);
+        resetPostContentHistory(next.content);
+        setIsSlugModified(next !== initial);
         setIsEditing(false);
         setCurrentFilename(null);
     };
@@ -913,19 +923,19 @@ export default function AdminPage() {
 
     // Markdown 快捷工具：图标化、分组，编辑器与沉浸模式工具栏共用。
     const mdTools: MdTool[] = [
-        { Icon: Bold, title: 'Bold', before: '**', after: '**', placeholder: 'bold text' },
-        { Icon: Italic, title: 'Italic', before: '*', after: '*', placeholder: 'italic text' },
+        { Icon: Bold, title: tr('editorMenu.bold'), before: '**', after: '**', placeholder: tr('editorMenu.bold') },
+        { Icon: Italic, title: tr('editorMenu.italic'), before: '*', after: '*', placeholder: tr('editorMenu.italic') },
         { divider: true },
-        { Icon: Heading2, title: 'Heading 2', before: '## ', placeholder: 'Heading' },
-        { Icon: Heading3, title: 'Heading 3', before: '### ', placeholder: 'Subheading' },
+        { Icon: Heading2, title: compose('heading'), before: '## ', placeholder: compose('heading') },
+        { Icon: Heading3, title: compose('subheading'), before: '### ', placeholder: compose('subheading') },
         { divider: true },
-        { Icon: Quote, title: 'Quote', before: '> ', placeholder: tr('md.quote') },
-        { Icon: List, title: 'List', before: '- ', placeholder: 'list item' },
+        { Icon: Quote, title: tr('editorMenu.quote'), before: '> ', placeholder: tr('md.quote') },
+        { Icon: List, title: tr('editorMenu.bulletList'), before: '- ', placeholder: compose('item') },
         { divider: true },
-        { Icon: Link2, title: 'Link', before: '[', after: '](https://)', placeholder: 'link text' },
-        { Icon: ImageIcon, title: 'Image', before: '![', after: '](https://)', placeholder: 'image alt' },
-        { Icon: Code, title: 'Inline code', before: '`', after: '`', placeholder: 'code' },
-        { Icon: SquareCode, title: 'Code block', before: '```\n', after: '\n```', placeholder: 'code block' },
+        { Icon: Link2, title: tr('editorMenu.link'), before: '[', after: '](https://)', placeholder: compose('link') },
+        { Icon: ImageIcon, title: compose('insertImage'), before: '![', after: '](https://)', placeholder: compose('image') },
+        { Icon: Code, title: tr('editorMenu.inlineCode'), before: '`', after: '`', placeholder: compose('code') },
+        { Icon: SquareCode, title: compose('codeBlock'), before: '```\n', after: '\n```', placeholder: compose('codeBlock') },
     ];
 
     const renderPostHistoryTools = () => (
@@ -1006,6 +1016,7 @@ export default function AdminPage() {
             if (res.ok && result.success) {
                 const typeName = type === 'post' ? tr('type.post') : type === 'daily' ? tr('type.daily') : tr('type.moment');
                 if (type === 'post') {
+                    draft.commit(postData);
                     // 文章保存/发布后保留当前编辑器内容与预览，避免整页瞬间变空；
                     // 同步切换为编辑当前 slug 状态，并在提示条提供“查看文章 / 返回文章库”快捷入口。
                     const savedSlug = (postData.slug || currentFilename?.replace(/\.md$/, '') || '').trim();
@@ -1058,6 +1069,8 @@ export default function AdminPage() {
 
             const raw = await file.text();
             const importedPost = buildPostDataFromMarkdown(raw, file.name, currentPostDate());
+            if (!draft.leave() || !draft.beginImport(createPostDraft(currentPostDate()))) return;
+            setSettings(null);
             setType('post');
             setPostData(importedPost);
             resetPostContentHistory(importedPost.content);
@@ -1155,6 +1168,7 @@ export default function AdminPage() {
     };
 
     const handleLogout = async (e: React.MouseEvent) => {
+        if (!draft.leave()) return;
         e.stopPropagation();
         try {
             await fetch('/api/admin/auth', { method: 'DELETE', credentials: 'same-origin' });
@@ -1326,6 +1340,7 @@ export default function AdminPage() {
                     <button
                         type="button"
                         onClick={() => {
+                            if (!draft.leave()) return;
                             setIsImmersiveMode(false);
                             setEditorMenu(null);
                             setMessage(null);
@@ -1351,113 +1366,62 @@ export default function AdminPage() {
 
     const isPostEditor = viewMode === 'edit' && type === 'post';
 
-    // Immersive mode full-screen editor
-    if (isImmersiveMode && type === 'post' && viewMode === 'edit') {
-        return (
-            <div className="admin-shell fixed inset-0 z-50 bg-background text-neutral-200 font-sans animate-in fade-in duration-300">
-                {/* Editor container */}
-                <div className="flex h-full flex-col">
-                    {/* Toolbar */}
-                    <div className="flex flex-wrap items-center gap-1 border-b border-neutral-900 bg-neutral-900/40 px-2 py-1.5">
-                        <button type="button" onClick={() => setIsImmersiveMode(false)} className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white" title={tr('btn.exitImmersive')}>
-                            <FiMinimize2 className="h-3.5 w-3.5" />
-                            <span className="text-trim-caps">{tr('btn.exitImmersive')}</span>
-                        </button>
-                        <span className="mx-1 h-5 w-px bg-neutral-800/70" aria-hidden />
-                        {renderPostHistoryTools()}
-                        <MarkdownTools tools={mdTools} onInsert={insertPostMarkdown} />
-
-                        <div className="ml-auto flex items-center gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() => setScrollSync((v) => !v)}
-                                title={tr('btn.syncScroll')}
-                                aria-label={tr('btn.syncScroll')}
-                                aria-pressed={scrollSync}
-                                className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ${scrollSync ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:bg-neutral-800 hover:text-white'}`}
-                            >
-                                <ArrowDownUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    if (confirm(tr('confirm.clearContent'))) {
-                                        updatePostContent('', 0, 0, 'command');
-                                    }
-                                }}
-                                className="inline-flex h-8 items-center justify-center rounded-md px-3 font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white"
-                            >
-                                <span className="text-trim-caps">{tr('btn.clear')}</span>
-                            </button>
-                            <label
-                                htmlFor="post-admin-only-immersive"
-                                title={tr('form.adminOnlyHint')}
-                                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 font-mono text-[10px] uppercase leading-none tracking-[0.12em] transition-colors ${postData.adminOnly ? 'bg-amber-500/10 text-amber-300' : 'text-neutral-400 hover:bg-neutral-800 hover:text-white'}`}
-                            >
-                                <input
-                                    id="post-admin-only-immersive"
-                                    type="checkbox"
-                                    checked={postData.adminOnly}
-                                    onChange={(e) => setPostData({ ...postData, adminOnly: e.target.checked })}
-                                    className="h-3.5 w-3.5 accent-amber-400"
-                                />
-                                <FiLock className="h-3.5 w-3.5" />
-                                <span className="text-trim-caps">{tr('form.adminOnly')}</span>
-                            </label>
-                            <button
-                                type="button"
-                                onClick={handleSubmit}
-                                disabled={loading}
-                                className="inline-flex h-8 items-center justify-center rounded-md bg-white px-4 font-mono text-[10px] font-semibold uppercase leading-none tracking-[0.18em] text-black transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <span className="text-trim-caps">{loading ? tr('btn.publishing') : (isEditing ? tr('btn.update') : tr('btn.publish'))}</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Editor and preview split */}
-                    <div className="grid flex-1 grid-cols-1 lg:grid-cols-2 overflow-hidden">
-                        {/* Source editor */}
-                        <div className="flex flex-col border-b border-neutral-900 lg:border-b-0 lg:border-r">
-                            <textarea
-                                ref={postContentRef}
-                                spellCheck={false}
-                                rows={25}
-                                value={postData.content}
-                                onChange={handlePostContentChange}
-                                onKeyDown={handlePostEditorKeyDown}
-                                onContextMenu={handlePostEditorContextMenu}
-                                onScroll={() => { if (editorMenu) setEditorMenu(null); }}
-                                className="block h-full w-full resize-none select-text overflow-auto border-0 bg-neutral-950 p-4 font-mono text-sm leading-relaxed text-neutral-300 outline-none transition-colors placeholder:text-neutral-700 focus:bg-neutral-900/40"
-                            />
-                        </div>
-
-                        {/* Preview */}
-                        <div className="relative flex flex-col overflow-hidden bg-background">
-                            {previewLoading && <span className="pointer-events-none absolute right-3 top-3 z-10 h-1.5 w-1.5 animate-pulse rounded-full bg-neutral-500" aria-hidden />}
-                            {previewHtml ? (
-                                <div
-                                    ref={previewScrollRef}
-                                    className="article max-w-none flex-1 overflow-auto p-5 text-[15px]"
-                                    dangerouslySetInnerHTML={{ __html: previewHtml }}
-                                />
-                            ) : (
-                                <div className="p-5 font-mono text-xs uppercase tracking-[0.18em] text-neutral-600">
-                                    Preview_Waiting_For_Input
-                                </div>
-                            )}
-                            <TocRail toc={previewToc} embedded revealOnHover containerRef={previewScrollRef} />
-                        </div>
-                    </div>
-                </div>
-                {editorContextMenu}
-                {messageToast}
-            </div>
-        );
-    }
+    const workspace = isPostEditor && (
+        <PostWorkspace immersive={isImmersiveMode} status={draft.status} failed={draft.failed}
+            discard={() => {
+                if (!confirm(compose('confirmDiscard'))) return;
+                draft.commit(draft.base);
+                setPostData(draft.base);
+                resetPostContentHistory(draft.base.content);
+                setIsSlugModified(isEditing);
+            }}
+            tools={<>{renderPostHistoryTools()}<MarkdownTools tools={mdTools.slice(0, 5)} onInsert={insertPostMarkdown} /></>}
+            extra={<>
+                <MarkdownTools tools={mdTools.slice(5)} onInsert={insertPostMarkdown} />
+                <button type="button" title={tr('btn.syncScroll')} aria-label={tr('btn.syncScroll')} aria-pressed={scrollSync}
+                    className="hidden size-8 place-items-center rounded text-hud aria-pressed:bg-hud-soft lg:grid" onClick={() => setScrollSync(v => !v)}>
+                    <ArrowDownUp size={15} />
+                </button>
+                <button type="button" className="h-8 px-2 text-xs text-hud" onClick={() => {
+                    if (confirm(tr('confirm.clearContent'))) updatePostContent('', 0, 0, 'command');
+                }}>{tr('btn.clear')}</button>
+            </>}
+            actions={<>
+                <button type="button" onClick={() => setIsImmersiveMode(!isImmersiveMode)}
+                    title={tr(isImmersiveMode ? 'btn.exitImmersive' : 'btn.immersiveMode')}
+                    aria-label={tr(isImmersiveMode ? 'btn.exitImmersive' : 'btn.immersiveMode')}
+                    className="grid size-9 place-items-center rounded-md text-hud hover:bg-hud-soft">
+                    {isImmersiveMode ? <FiMinimize2 /> : <FiMaximize2 />}
+                </button>
+                <label title={tr('form.adminOnlyHint')} className="inline-flex h-9 cursor-pointer items-center gap-1.5 px-1 text-xs text-hud">
+                    <input id="post-admin-only" type="checkbox" checked={postData.adminOnly}
+                        onChange={e => setPostData({ ...postData, adminOnly: e.target.checked })} className="size-3.5 accent-amber-500" />
+                    <span className="sr-only">{tr('form.adminOnly')}</span>
+                    <span aria-hidden className={postData.adminOnly ? 'text-amber-800 dark:text-amber-400' : ''}>
+                        {compose(postData.adminOnly ? 'private' : 'public')}
+                    </span>
+                </label>
+                <button type="button" disabled={loading} onClick={handleSubmit}
+                    className="h-9 rounded-md bg-hud-inverse px-2 sm:px-3 text-xs font-semibold text-hud-inverse-foreground disabled:opacity-50">
+                    {tr(loading ? 'btn.publishing' : isEditing ? 'btn.update' : 'btn.publish')}
+                </button>
+            </>}
+            source={<textarea
+                id="post-content" ref={postContentRef} aria-label={tr('md.source')} spellCheck={false} value={postData.content}
+                onChange={handlePostContentChange} onKeyDown={handlePostEditorKeyDown}
+                onContextMenu={handlePostEditorContextMenu} onScroll={() => { if (editorMenu) setEditorMenu(null); }}
+                className="block min-h-0 w-full flex-1 resize-none select-text overflow-auto border-0 bg-neutral-950 p-4 font-mono text-base leading-relaxed text-neutral-300 outline-none focus:bg-neutral-900/40 lg:text-sm" />}
+            preview={<>
+                {previewLoading && <span className="pointer-events-none absolute right-3 top-3 z-10 size-1.5 animate-pulse rounded-full bg-neutral-500" aria-hidden />}
+                {previewHtml ? <ArticleBody ref={previewScrollRef} className="min-h-0 flex-1 overflow-auto p-5 text-[15px]" html={previewHtml} /> :
+                    <div className="p-5 text-sm text-hud-muted">{compose('blank')}</div>}
+                <TocRail toc={previewToc} embedded revealOnHover containerRef={previewScrollRef} />
+            </>}
+        />
+    );
 
     return (
-        <div className="admin-shell flex h-screen bg-neutral-950 text-neutral-200 font-sans overflow-hidden">
+        <div className="admin-shell flex h-dvh bg-neutral-950 text-neutral-200 font-sans overflow-hidden">
             {/* Mobile sidebar backdrop */}
             {isMobileSidebarOpen && (
                 <button
@@ -1468,7 +1432,7 @@ export default function AdminPage() {
                 />
             )}
             <aside
-                id="admin-sidebar"
+                id="admin-sidebar" inert={isImmersiveMode}
                 className={`md:relative md:flex fixed inset-y-0 left-0 z-50 w-[280px] -translate-x-full transition-transform duration-300 md:translate-x-0 md:transition-[width] ${isMobileSidebarOpen ? 'translate-x-0' : ''} ${isSidebarCollapsed ? 'md:w-16' : 'md:w-60'} border-r border-neutral-900 bg-neutral-950 flex flex-col h-full shrink-0`}
             >
                 {/* Brand Area */}
@@ -1526,6 +1490,7 @@ export default function AdminPage() {
                                 title={isSidebarCollapsed ? tr(`nav.${t}`) : undefined}
                                 aria-label={tr(`nav.${t}`)}
                                 onClick={() => {
+                                    if (!draft.leave()) return;
                                     setExistingPosts([]); // 立即清空，防止闪烁
                                     setIsImmersiveMode(false);
                                     setEditorMenu(null);
@@ -1566,6 +1531,7 @@ export default function AdminPage() {
                     <nav className="space-y-1">
                         <Link
                             href="/"
+                            onNavigate={event => { if (!draft.leave()) event.preventDefault(); }}
                             title={isSidebarCollapsed ? tr('nav.viewSite') : undefined}
                             aria-label={tr('nav.viewSite')}
                             onClick={() => setIsMobileSidebarOpen(false)}
@@ -1592,7 +1558,7 @@ export default function AdminPage() {
 
             <main className="flex-1 bg-neutral-950 scroll-smooth flex flex-col overflow-hidden">
                 <div className="max-w-[76rem] mx-auto w-full px-3 md:px-1 flex flex-1 flex-col min-h-0">
-                    <div className="mb-6 flex h-[60px] shrink-0 items-center justify-between border-b border-neutral-900 gap-2">
+                    <div inert={isImmersiveMode} className="mb-3 sm:mb-6 flex h-[60px] shrink-0 items-center justify-between border-b border-neutral-900 gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                             {/* Mobile hamburger */}
                             <button
@@ -1603,7 +1569,8 @@ export default function AdminPage() {
                             >
                                 <FiMenu className="w-5 h-5" />
                             </button>
-                            <h1 className="text-base md:text-lg font-bold tracking-tight text-white mb-0 capitalize flex items-center gap-2 min-w-0 truncate">
+                            <h1 className="max-[360px]:text-sm text-base md:text-lg font-bold tracking-tight text-white mb-0 capitalize flex items-center gap-2 min-w-0">
+                                <span className="truncate">
                                 {type === 'dashboard'
                                     ? tr('title.dashboard')
                                     : type === 'home'
@@ -1614,8 +1581,9 @@ export default function AdminPage() {
                                     ? tr('title.libraryTyped', { name: tr(`type.${type}`) })
                                     : (isEditing && type === 'post' ? tr('title.editPost') : (type === 'comment' ? tr('title.commentMgmt') : tr('title.newTyped', { name: tr(`type.${type}`) })))}
 
-                                <span className="text-neutral-600 font-normal text-sm">/</span>
-                                <span className="text-neutral-500 font-mono text-xs uppercase normal-case tracking-wider font-normal">
+                                </span>
+                                <span className="hidden xl:inline text-neutral-600 font-normal text-sm">/</span>
+                                <span className="hidden xl:inline text-neutral-500 font-mono text-xs tracking-wider font-normal">
                                     {type === 'dashboard'
                                         ? tr('sub.overview')
                                         : type === 'home'
@@ -1679,6 +1647,7 @@ export default function AdminPage() {
                                     <Button
                                         onClick={() => {
                                             if (viewMode === 'edit') {
+                                                if (!draft.leave()) return;
                                                 setIsImmersiveMode(false);
                                                 setEditorMenu(null);
                                                 setViewMode('list');
@@ -1702,7 +1671,7 @@ export default function AdminPage() {
 
                     </div>
 
-                    <div className={`bg-neutral-950 ${isPostEditor ? 'flex flex-1 flex-col min-h-0 pb-6' : 'flex-1 overflow-y-auto pb-8'}`}>
+                    <div className={`bg-neutral-950 ${isPostEditor ? 'flex flex-1 flex-col min-h-0 pb-2 lg:pb-6' : 'flex-1 overflow-y-auto pb-8'}`}>
                         {type === 'dashboard' ? (
                             <DashboardView data={dashboardData} loading={dashboardLoading} />
                         ) : type === 'home' ? (
@@ -1841,25 +1810,26 @@ export default function AdminPage() {
                         ) : (
                             <form onSubmit={handleSubmit} className={`space-y-4 ${isPostEditor ? 'flex flex-1 flex-col min-h-0' : ''}`}>
                                 {type === 'post' && (
-                                    <div className="flex flex-1 flex-col min-h-0 gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                        {/* 第一行：标题、日期、别名 */}
-                                        <div className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-x-4 shrink-0">
-                                            <div className="flex items-center gap-2">
-                                                <Label htmlFor="post-title" className="shrink-0 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{tr('form.title')}</Label>
-                                                <Input id="post-title" placeholder="New Entry..." value={postData.title} onChange={(e) => setPostData({ ...postData, title: e.target.value })} className="h-9 flex-1 bg-neutral-900/50 border-neutral-800 text-sm text-white focus:bg-neutral-900 placeholder:text-neutral-700" />
-                                            </div>
+                                    <div className="flex flex-1 flex-col min-h-0 gap-3">
+                                        <div inert={isImmersiveMode} className="flex items-center gap-2">
+                                            <Input id="post-title" aria-label={tr('form.title')} placeholder={compose('placeholder')}
+                                                value={postData.title} onChange={e => setPostData({ ...postData, title: e.target.value })}
+                                                className="h-10 min-w-0 flex-1 border-neutral-800 bg-neutral-900/50 text-base font-semibold text-white" />
+                                            <button type="button" aria-controls="post-settings" aria-expanded={settings ?? undefined}
+                                                className="flex h-10 items-center gap-2 rounded-md border border-neutral-800 px-3 text-xs text-hud"
+                                                onClick={() => setSettings(v => !(v ?? matchMedia('(min-width: 1024px)').matches))}>
+                                                <FiSliders />{compose('settings')}
+                                            </button>
+                                        </div>
+                                        <div inert={isImmersiveMode} id="post-settings" className={`max-h-[32dvh] shrink-0 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-4 ${settings === null ? 'hidden lg:grid' : settings ? 'grid' : 'hidden'}`}>
                                             <div className="flex items-center gap-2">
                                                 <Label htmlFor="post-date" className="shrink-0 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{tr('form.date')}</Label>
-                                                <Input id="post-date" type="date" value={postData.date} onChange={(e) => { const val = e.target.value; setPostData(prev => ({ ...prev, date: val, slug: isSlugModified ? prev.slug : createPostDraft(val).slug })); }} className="h-9 flex-1 bg-neutral-900/50 border-neutral-800 text-sm text-white focus:bg-neutral-900 [&::-webkit-calendar-picker-indicator]:invert" />
+                                                <Input id="post-date" type="date" value={postData.date} onChange={(e) => { const val = e.target.value; setPostData(prev => ({ ...prev, date: val, slug: isSlugModified ? prev.slug : createPostDraft(val).slug })); }} className="h-9 min-w-0 flex-1 bg-neutral-900/50 border-neutral-800 text-sm text-white focus:bg-neutral-900" />
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <Label htmlFor="post-slug" className="shrink-0 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{tr('form.slug')}</Label>
                                                 <Input id="post-slug" value={postData.slug} onChange={(e) => { setPostData({ ...postData, slug: e.target.value }); setIsSlugModified(true); }} className="h-9 flex-1 bg-neutral-900/50 border-neutral-800 text-sm font-mono text-neutral-400 focus:bg-neutral-900" />
                                             </div>
-                                        </div>
-
-                                        {/* 第二行：分类、描述、封面 */}
-                                        <div className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-x-4 shrink-0">
                                             <div className="flex items-center gap-2">
                                                 <Label htmlFor="post-category" className="shrink-0 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{tr('form.category')}</Label>
                                                 {/* 标签输入框 */}
@@ -1914,100 +1884,7 @@ export default function AdminPage() {
                                                 <Input id="post-cover" placeholder="https://..." value={postData.cover} onChange={(e) => setPostData({ ...postData, cover: e.target.value })} className="h-9 flex-1 bg-neutral-900/50 border-neutral-800 text-sm text-neutral-300 focus:bg-neutral-900 placeholder:text-neutral-700" />
                                             </div>
                                         </div>
-                                        <div className="flex flex-1 flex-col min-h-0">
-                                            <div className="flex flex-1 flex-col min-h-0 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
-                                                <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-neutral-900 bg-neutral-900/40 px-2 py-1.5">
-                                                    {renderPostHistoryTools()}
-                                                    <MarkdownTools tools={mdTools} onInsert={insertPostMarkdown} />
-
-                                                    <div className="ml-auto flex items-center gap-1.5">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setScrollSync((v) => !v)}
-                                                            title={tr('btn.syncScroll')}
-                                                            aria-label={tr('btn.syncScroll')}
-                                                            aria-pressed={scrollSync}
-                                                            className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ${scrollSync ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:bg-neutral-800 hover:text-white'}`}
-                                                        >
-                                                            <ArrowDownUp className="h-3.5 w-3.5" />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                if (confirm(tr('confirm.clearContent'))) {
-                                                                    updatePostContent('', 0, 0, 'command');
-                                                                }
-                                                            }}
-                                                            className="inline-flex h-8 items-center justify-center rounded-md px-3 font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white"
-                                                        >
-                                                            <span className="text-trim-caps">{tr('btn.clear')}</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setIsImmersiveMode(true)}
-                                                            title={tr('btn.immersiveMode')}
-                                                            aria-label={tr('btn.immersiveMode')}
-                                                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white"
-                                                        >
-                                                            <FiMaximize2 className="h-3.5 w-3.5" />
-                                                        </button>
-                                                        <label
-                                                            htmlFor="post-admin-only"
-                                                            title={tr('form.adminOnlyHint')}
-                                                            className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 font-mono text-[10px] uppercase leading-none tracking-[0.12em] transition-colors ${postData.adminOnly ? 'bg-amber-500/10 text-amber-300' : 'text-neutral-400 hover:bg-neutral-800 hover:text-white'}`}
-                                                        >
-                                                            <input
-                                                                id="post-admin-only"
-                                                                type="checkbox"
-                                                                checked={postData.adminOnly}
-                                                                onChange={(e) => setPostData({ ...postData, adminOnly: e.target.checked })}
-                                                                className="h-3.5 w-3.5 accent-amber-400"
-                                                            />
-                                                            <FiLock className="h-3.5 w-3.5" />
-                                                            <span className="text-trim-caps">{tr('form.adminOnly')}</span>
-                                                        </label>
-                                                        <button
-                                                            type="button"
-                                                            onClick={handleSubmit}
-                                                            disabled={loading}
-                                                            className="inline-flex h-8 items-center justify-center rounded-md bg-white px-4 font-mono text-[10px] font-semibold uppercase leading-none tracking-[0.18em] text-black transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
-                                                        >
-                                                            <span className="text-trim-caps">{loading ? tr('btn.publishing') : (isEditing ? tr('btn.update') : tr('btn.publish'))}</span>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                                <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 lg:grid-cols-2 lg:grid-rows-1">
-                                                    <div className="flex min-h-0 flex-col border-b border-neutral-900 lg:border-b-0 lg:border-r">
-                                                        <textarea
-                                                            ref={postContentRef}
-                                                            spellCheck={false}
-                                                            id="post-content"
-                                                            value={postData.content}
-                                                            onChange={handlePostContentChange}
-                                                            onKeyDown={handlePostEditorKeyDown}
-                                                            onContextMenu={handlePostEditorContextMenu}
-                                                            onScroll={() => { if (editorMenu) setEditorMenu(null); }}
-                                                            className="block w-full min-h-0 flex-1 resize-none select-text overflow-auto border-0 bg-neutral-950 p-4 font-mono text-sm leading-relaxed text-neutral-300 outline-none transition-colors placeholder:text-neutral-700 focus:bg-neutral-900/40"
-                                                        />
-                                                    </div>
-                                                    <div className="relative flex min-h-0 flex-col bg-background">
-                                                        {previewLoading && <span className="pointer-events-none absolute right-3 top-3 z-10 h-1.5 w-1.5 animate-pulse rounded-full bg-neutral-500" aria-hidden />}
-                                                        {previewHtml ? (
-                                                            <div
-                                                                ref={previewScrollRef}
-                                                                className="article max-w-none min-h-0 flex-1 overflow-auto p-5 text-[15px]"
-                                                                dangerouslySetInnerHTML={{ __html: previewHtml }}
-                                                            />
-                                                        ) : (
-                                                            <div className="min-h-0 flex-1 overflow-auto p-5 font-mono text-xs uppercase tracking-[0.18em] text-neutral-600">
-                                                                Preview_Waiting_For_Input
-                                                            </div>
-                                                        )}
-                                                        <TocRail toc={previewToc} embedded revealOnHover containerRef={previewScrollRef} />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        {workspace}
                                     </div>
                                 )}
 

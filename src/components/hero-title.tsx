@@ -1,50 +1,31 @@
 'use client';
 
+import './shuffle/Shuffle.css';
 import dynamic from 'next/dynamic';
+import localFont from 'next/font/local';
+
+const pressStart = localFont({
+  src: './shuffle/press-start-2p/press-start-2p-latin.woff2',
+  weight: '400',
+});
 
 // gsap 文字动画，仅客户端渲染：dynamic(ssr:false) 让 gsap 不进服务端 bundle。
 const Shuffle = dynamic(() => import('./shuffle/Shuffle'), { ssr: false });
 
-export function HeroTitle() {
+function PixelLine({ text, title = false }: { text: string; title?: boolean }) {
+  const Tag = title ? 'h1' : 'p';
   return (
-    <Shuffle
-      text="Typos Blog"
-      className="hero-title-style"
-      shuffleDirection="right"
-      duration={0.35}
-      animationMode="evenodd"
-      shuffleTimes={1}
-      ease="power3.out"
-      stagger={0.03}
-      threshold={0.1}
-      triggerOnce={true}
-      triggerOnHover
-      respectReducedMotion={true}
-      loop={false}
-      loopDelay={0}
-      tag="h1"
-    />
+    <Tag aria-label={text} className={`${pressStart.className} ${title ? 'hero-title-style' : 'hero-subtitle-style'}`}>
+      <span className="pixel-fallback">{text}</span>
+      <Shuffle text={text} tag="span" />
+    </Tag>
   );
 }
 
+export function HeroTitle() {
+  return <PixelLine title text="Typos Blog" />;
+}
+
 export function HeroSubtitle() {
-  return (
-    <Shuffle
-      text="Anchor for code & notes"
-      className="hero-subtitle-style"
-      shuffleDirection="right"
-      duration={0.35}
-      animationMode="evenodd"
-      shuffleTimes={1}
-      ease="power3.out"
-      stagger={0.03}
-      threshold={0.1}
-      triggerOnce={true}
-      triggerOnHover
-      respectReducedMotion={true}
-      loop={false}
-      loopDelay={0}
-      tag="p"
-    />
-  );
+  return <PixelLine text="Anchor for code & notes" />;
 }

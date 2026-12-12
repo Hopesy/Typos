@@ -1,77 +1,53 @@
 'use client';
 
-import { useSearchParams } from "next/navigation";
-import { HeicImage } from "@/components/heic-image";
-import { motion, AnimatePresence } from "framer-motion";
-import { useTranslations } from "next-intl";
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { HeicImage } from '@/components/heic-image';
+import type { TimelineEntry } from '@/lib/content';
 
-interface Moment {
-    date: string;
-    title: string;
-    image: string;
-    html?: string;
-}
+const layouts = [
+  { value: '2', label: 'relaxed', columns: 'columns-1 sm:columns-2' },
+  { value: '4', label: 'standard', columns: 'columns-2 md:columns-3 xl:columns-4' },
+  { value: '6', label: 'compact', columns: 'columns-3 md:columns-4 xl:columns-6' },
+] as const;
 
-interface MomentsGridProps {
-    moments: Moment[];
-}
-
-export function MomentsGrid({ moments }: MomentsGridProps) {
-    const searchParams = useSearchParams();
-    const cols = searchParams.get('cols') || '4';
-    const t = useTranslations('moments');
-
-    // Map cols to Tailwind classes
-    const getColumnsClass = (c: string) => {
-        switch (c) {
-            case '2':
-                return 'columns-1 sm:columns-2';
-            case '6':
-                return 'columns-2 sm:columns-3 md:columns-4 lg:columns-5 xl:columns-6 2xl:columns-7';
-            case '4':
-            default:
-                return 'columns-2 md:columns-3 lg:columns-4 xl:columns-5 2xl:columns-6';
-        }
-    };
-
-    return (
-        <motion.div
-            layout
-            className={`${getColumnsClass(cols)} gap-px space-y-px transition-all duration-500`}
-        >
-            <AnimatePresence mode="popLayout">
-                {moments.map((moment, index) => (
-                    <motion.div
-                        layout
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        key={`${moment.date}-${index}`}
-                        className="group relative overflow-hidden bg-hud-panel break-inside-avoid"
-                    >
-                        {moment.image ? (
-                            <HeicImage
-                                src={moment.image}
-                                alt={moment.title || t('alt')}
-                                className="w-full h-auto block transition-opacity duration-300"
-                            />
-                        ) : (
-                            <div className="flex aspect-square w-full items-center justify-center text-[11px] text-hud-faint uppercase font-mono">
-                                {t('noImage')}
-                            </div>
-                        )}
-
-                        {/* Hover Overlay - Bottom-up gradient */}
-                        <div className="absolute inset-0 z-10 flex flex-col items-center justify-end pb-8 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                            {moment.title && (
-                                <div className="text-[11px] text-white/90 line-clamp-2 px-6 font-mono uppercase tracking-[0.18em] text-center leading-relaxed">
-                                    {moment.title}
-                                </div>
-                            )}
-                        </div>
-                    </motion.div>
-                ))}
-            </AnimatePresence>
-        </motion.div>
-    );
+export function MomentsGrid({ moments }: { moments: TimelineEntry[] }) {
+  const params = useSearchParams();
+  const t = useTranslations('moments');
+  const layout = layouts.find(l => l.value === params.get('cols')) ?? layouts[1];
+  const viewer = useTranslations('imageViewer');
+  const single = moments.length === 1;
+  const columns = single ? 'mx-auto max-w-[min(80vw,54vh)]' :
+    moments.length < 4 ? (moments.length === 2 ? 'grid items-center sm:grid-cols-2' : 'grid items-center sm:grid-cols-3') : layout.columns;
+  return (
+    <section className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8">
+      {moments.length > 3 && (
+        <div className="mb-5 flex items-center justify-center gap-1">
+          {layouts.map(l => <button key={l.value} aria-pressed={layout === l}
+            className="min-h-10 rounded-md px-3 text-sm text-hud-muted hover:text-hud-strong aria-pressed:bg-hud-soft aria-pressed:text-hud-strong"
+            onClick={() => {
+              const url = new URL(location.href);
+              url.searchParams.set('cols', l.value);
+              history.replaceState(null, '', url);
+            }}>{t(l.label)}</button>)}
+        </div>
+      )}
+      {moments.length === 0 && <p className="py-32 text-center text-hud-muted">{t('empty')}</p>}
+      <div className={'moments-gallery gap-4 ' + columns}>
+        {moments.map((moment, index) => (
+          <figure key={moment.date + index} className="@container mb-5 min-w-0 break-inside-avoid">
+            {moment.image ?
+              <HeicImage role="button" tabIndex={0} aria-label={viewer('open') + ' · ' + (moment.title || moment.date)}
+                src={moment.image} alt={moment.title || t('alt')} loading={index < 3 ? 'eager' : 'lazy'}
+                className="block h-auto w-full cursor-zoom-in rounded-lg object-contain transition-opacity hover:opacity-90" /> :
+              <div className="grid aspect-square place-items-center rounded-lg bg-hud-soft text-sm text-hud-muted">{t('noImage')}</div>}
+            <figcaption className="mt-2.5 flex flex-col gap-1 text-sm text-hud-strong @min-[200px]:flex-row @min-[200px]:items-baseline @min-[200px]:justify-between @min-[200px]:gap-3">
+              <span className="min-w-0 [overflow-wrap:anywhere] empty:hidden">{moment.title}</span>
+              <time className="shrink-0 text-xs tabular-nums text-hud-muted">{moment.date}</time>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
 }

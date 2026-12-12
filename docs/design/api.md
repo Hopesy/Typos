@@ -113,3 +113,13 @@ frontmatter 可省略；Markdown 识别 `category` 和 `categories`，JSON 当�
 - scope、独立限流、使用审计、daily/moment 上传均为可选扩展，不是本轮承诺。
 
 前台公开评论只返回 `id/nickname/content/created_at/is_admin/parent_id`，不得新增 contact 字段。Token、可见性及 API 集成验收任务见[详细 TODO](../exec-plans/active/2026-11-13-project-hardening.md)。
+
+## 公开检索和访问汇总
+
+| 路径 | 输入与权限 | 结果 |
+| --- | --- | --- |
+| GET `/api/posts/search` | 公开，`q` 去空白后长度 1–160 | 公开正文包含字面查询串的 slug 数组。使用 SQLite 的 `lower`、`instr` 和参数绑定 |
+| POST `/api/visits` | 前台同源 `application/json`，包含 `moments` 布尔值、上次访问日 `lastDay` | 服务端统计日期 `day`，相册请求另返回累计 `moments` |
+| GET `/api/visits` | 管理员会话 | `total` 及最近 30 日按时间升序的 `views`、`browsers` 数组，缺失日期补零 |
+
+检索与后台统计响应使用 `no-store`。访问统计存储不可用时返回 503，前台页面照常使用。[计算规则和限制](database.md#访问统计)

@@ -103,6 +103,7 @@
   --hud-strong: #302f2b;
   --hud-accent: var(--primary);
   --hud-link: #a94f35;
+  --heatmap-empty: #e0ded5;
   --heatmap-low: #e7b39f;
   --heatmap-medium: var(--primary);
   --heatmap-high: #7d3522;
@@ -131,7 +132,7 @@
   --code-muted: #716f64;
   --code-line: rgba(83, 81, 70, 0.18);
   --code-shadow: rgba(48, 47, 43, 0.08);
-  --inline-code-fg: var(--hud-link);
+  --article-accent: var(--hud-link);
   --toc-label: var(--muted-foreground);
   --toc-label-active: var(--hud-link);
   --toc-line: rgba(113, 111, 100, 0.34);
@@ -175,7 +176,8 @@
   --hud-strong: rgba(255, 255, 255, 0.94);
   --hud-accent: var(--hud-strong);
   --hud-link: var(--hud-strong);
-  --heatmap-low: rgba(255, 255, 255, 0.1);
+  --heatmap-empty: rgba(255,255,255,.055);
+  --heatmap-low: rgba(255, 255, 255, 0.15);
   --heatmap-medium: rgba(255, 255, 255, 0.2);
   --heatmap-high: rgba(255, 255, 255, 0.4);
   --hud-muted: rgba(255, 255, 255, 0.58);
@@ -203,7 +205,7 @@
   --code-muted: #807d75;
   --code-line: rgba(255, 255, 255, 0.08);
   --code-shadow: rgba(0, 0, 0, 0.34);
-  --inline-code-fg: #93c5fd;
+  --article-accent: #93c5fd;
   --toc-label: rgba(255, 255, 255, 0.78);
   --toc-label-active: rgba(255, 255, 255, 0.95);
   --toc-line: rgba(255, 255, 255, 0.35);
@@ -255,10 +257,6 @@
 }
 
 @layer utilities {
-  .font-press-start {
-    font-family: var(--font-press-start);
-  }
-
   /*
    * 大写文案在按钮中的「视觉垂直居中」。
    * 根因：行盒高度 = line-height，但字形按字体基线定位，大写字母没有下伸部，
@@ -460,23 +458,114 @@
 
   /* ── 链接：细下划线 + 外链 HUD 箭头 ───────────────────── */
   .article a {
-    color: var(--article-heading);
+    color: var(--article-accent);
     text-decoration: underline;
-    text-decoration-color: var(--hud-line-strong);
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
     transition: color 0.18s ease, text-decoration-color 0.18s ease;
   }
-  .article a:hover {
-    color: var(--inline-code-fg);
-    text-decoration-color: var(--inline-code-fg);
+  .article a strong { color: inherit; }
+  .article a:is(:hover, :focus-visible) {
+    text-decoration-color: currentColor;
   }
   .article a[target="_blank"]::after {
     content: " ↗";
     font-family: var(--font-mono);
     font-size: 0.78em;
-    color: var(--article-muted);
+    opacity: 0.8;
     vertical-align: 0.08em;
+  }
+
+  /* 独立网址书签：按可用栏宽响应，编辑器分栏和阅读页共用。 */
+  .article a.article-bookmark {
+    display: flex;
+    container-type: inline-size;
+    overflow: hidden;
+    border: 1px solid var(--article-line);
+    border-radius: 8px;
+    background: var(--hud-panel);
+    color: var(--article-heading);
+    white-space: normal;
+    text-decoration: none;
+    transition: border-color 160ms, background-color 160ms;
+  }
+  .article a.article-bookmark::after { content: none; }
+  .article a.article-bookmark:is(:hover, :focus-visible) {
+    background: var(--hud-panel-strong);
+    border-color: var(--hud-line-strong);
+  }
+  .article .bookmark-copy {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    padding: 12px 16px;
+  }
+  .article .bookmark-title,
+  .article .bookmark-description,
+  .article .bookmark-url {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .article .bookmark-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .article .bookmark-description {
+    margin-top: 3px;
+    font-size: 0.84375rem;
+    line-height: 1.45;
+    color: var(--hud-muted);
+  }
+  .article .bookmark-origin {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 5px;
+    color: var(--hud);
+    font-size: 0.78125rem;
+    line-height: 1.4;
+  }
+  .article .bookmark-origin:not(:has(img))::before {
+    content: "↗";
+    color: var(--hud-muted);
+    font-size: 0.9375rem;
+    line-height: 1;
+  }
+  .article img.bookmark-icon,
+  .article img.bookmark-image {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .article img.bookmark-icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border-radius: 4px;
+    background: #faf9f5;
+    padding: 1px;
+  }
+  .article img.bookmark-image {
+    width: min(28%, 136px);
+    flex: none;
+    align-self: center;
+    margin: 9px 10px 9px 0;
+    aspect-ratio: 1.91;
+    object-fit: cover;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--article-line-soft);
+  }
+  @container (max-width: 440px) {
+    .article .bookmark-copy { padding: 12px 13px; }
+    .article .bookmark-description { font-size: 0.8125rem; }
+  }
+  @container (max-width: 320px) {
+    .article img.bookmark-image { display: none; }
   }
 
   /* ── 列表：技术感标记 ──────────────────────────────── */
@@ -778,7 +867,7 @@
     border: 1px solid var(--hud-line-soft);
     border-radius: 2px;
     background: var(--hud-soft);
-    color: var(--inline-code-fg);
+    color: var(--article-accent);
     font-family: var(--font-mono);
     font-size: 0.85em;
     word-break: break-word;
@@ -1228,4 +1317,47 @@
 
 .animate-shimmer {
   animation: shimmer 2s ease-in-out infinite;
+}
+/* Shared collection surfaces */
+.content-card {
+  overflow: hidden;
+  background: var(--hud-panel);
+  border: 1px solid var(--hud-line);
+  border-radius: 9px;
+  transition: background-color 180ms, border-color 180ms;
+}
+.content-card:hover, .content-card:focus-visible {
+  background: var(--hud-panel-strong);
+  border-color: var(--hud-line-strong);
+}
+.content-card img, .article img { animation: typos-enter 180ms ease-out; }
+@keyframes typos-enter { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .content-card, .content-card img, .article img { transition: none; animation: none; }
+}
+.reading-page { --bar-height: 56px; }
+@media(min-width:768px) { .reading-page { --bar-height: 64px; } }
+.reading-progress, .compact-toc {
+  position: fixed; z-index: 40; top: var(--bar-height); left: 0; right: 0;
+}
+.reading-progress { height: 2px; z-index: 41; background: #d07654; transform: scaleX(0); transform-origin: left; }
+.compact-toc { background: var(--card); border-bottom: 1px solid var(--hud-line); box-shadow: 0 6px 15px #0001; }
+.compact-toc summary::-webkit-details-marker { display:none; }
+.reading-page :is(h1,h2,h3,h4) { scroll-margin-top: calc(var(--bar-height) + 58px); }
+.article { overflow-wrap:anywhere; }
+.article pre > .code-wrap-btn { right: 2.8rem; font-size: 1.1rem; }
+.article pre > .code-wrap-btn[aria-pressed=true] { color: var(--article-accent); opacity:1; }
+.article pre.wrap-lines > code { white-space:pre-wrap; overflow-wrap:anywhere; }
+@keyframes page-pending { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion:no-preference) {
+  .page-pending { animation: page-pending 1.2s ease-in-out infinite; }
+  .content-card, .reading-page { animation: typos-enter 180ms ease-out; }
+}
+@layer base {
+  button:not(:disabled), summary { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--article-accent); outline-offset:3px; }
+  .article :is(h1,h2,h3,h4) { text-wrap:pretty; }
+}
+@media (min-width: 768px) and (max-height: 680px) {
+  .home-status { margin-bottom: clamp(12px, calc(60vh - 354px), 64px); }
 }

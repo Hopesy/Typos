@@ -2,9 +2,10 @@
 
 /* eslint-disable react-hooks/set-state-in-effect */
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
-import { BrandMark, BrandWordmark } from "@/components/brand-mark";
+import { usePathname } from "next/navigation";
+import { useState, useEffect } from "react";
+import { VisitTracker } from "./visit-tracker";
+import { BrandWordmark } from "@/components/brand-mark";
 import { createPortal } from "react-dom";
 import { LayoutDashboard, Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -23,13 +24,10 @@ const adminEntryClassName = "inline-flex h-9 w-9 shrink-0 items-center justify-c
 
 export function Header() {
   const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const t = useTranslations();
   const isHomePage = pathname === "/";
   const isMomentsPage = pathname === "/moments";
   const isAdminPage = pathname?.startsWith("/admin");
-  const [viewCount, setViewCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -38,28 +36,9 @@ export function Header() {
     return pathname.startsWith(href);
   };
 
-  const currentCols = searchParams.get('cols') || '4';
-
-  const handleLayoutChange = useCallback((cols: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('cols', cols);
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
-  }, [pathname, router, searchParams]);
-
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  // Simple visitor count logic using LocalStorage
-  useEffect(() => {
-    if (isMomentsPage) {
-      const storedCount = localStorage.getItem("moments_view_count");
-      const currentCount = storedCount ? parseInt(storedCount, 10) : 0;
-      const newCount = currentCount + 1;
-      localStorage.setItem("moments_view_count", newCount.toString());
-      setViewCount(newCount);
-    }
-  }, [isMomentsPage]);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -176,56 +155,16 @@ export function Header() {
 
   return (
     <>
-      <header className={`sticky top-0 z-50 w-full transition-all duration-300 ${isMomentsPage
-        ? "bg-background/10 backdrop-blur-2xl [mask-image:linear-gradient(to_bottom,black_0%,transparent_100%)]"
-        : `bg-background/95 border-b backdrop-blur-md ${isHomePage ? 'border-transparent' : 'border-border/40'}`
-        }`}>
+      <header className={`sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md transition-colors duration-200 ${isHomePage ? 'border-transparent' : 'border-border/40'}`}>
         <div className={`mx-auto flex w-full items-center ${isMomentsPage ? 'h-14 max-w-full px-3 sm:px-6' : 'container h-14 max-w-5xl px-4 md:h-16'}`}>
           {isMomentsPage ? (
             // Moments Page Special Header
             <div className="flex w-full items-center justify-between">
-              <div className="flex items-center gap-2 sm:gap-3">
-                <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-full border border-hud-line flex items-center justify-center bg-hud-panel">
-                  <BrandMark size={20} alt="" className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
-                <div className="flex flex-col">
-                  <BrandWordmark className="w-16 sm:w-[72px]" />
-                  <span className="font-mono text-[9px] sm:text-[10px] text-hud-muted uppercase tracking-normal mt-0.5 sm:mt-1">
-                    Views: {viewCount.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 sm:gap-4 md:gap-6">
-                {/* Layout Switcher */}
-                <div className="flex items-center gap-1 sm:gap-2 px-1.5 sm:px-2 py-1 rounded-lg bg-hud-panel border border-hud-line cursor-pointer">
-                  {[2, 4, 6].map((cols) => (
-                    <button
-                      key={cols}
-                      onClick={() => handleLayoutChange(cols.toString())}
-                      className={`h-5 w-5 sm:h-6 sm:w-6 rounded flex items-center justify-center transition-all ${currentCols === cols.toString()
-                        ? "bg-hud-soft text-hud-strong shadow-sm"
-                        : "text-hud-faint hover:text-hud-muted hover:bg-hud-panel-strong"
-                        }`}
-                      title={`Switch to ${cols} columns`}
-                    >
-                      <div className={`grid gap-0.5 ${cols === 2 ? 'grid-cols-1' : cols === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                        <div className="h-1 w-1 bg-current rounded-full" />
-                        <div className="h-1 w-1 bg-current rounded-full" />
-                        {cols >= 4 && <div className="h-1 w-1 bg-current rounded-full" />}
-                        {cols >= 4 && <div className="h-1 w-1 bg-current rounded-full" />}
-                        {cols === 6 && <div className="h-1 w-1 bg-current rounded-full" />}
-                        {cols === 6 && <div className="h-1 w-1 bg-current rounded-full" />}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Status Info - Hidden on mobile */}
-                <div className="hidden sm:flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
-                  <span className="font-mono text-[10px] text-hud-dim uppercase tracking-[0.18em] leading-none">Live_Proto</span>
-                </div>
+              <Link href="/" aria-label={t('nav.home')} className="flex items-center gap-3">
+                <BrandWordmark className="w-24" />
+              </Link>
+              <div className="flex items-center gap-3">
+                <VisitTracker key={pathname} path={pathname} />
                 <LangToggle compact />
                 <ThemeToggle compact />
               </div>
@@ -233,6 +172,7 @@ export function Header() {
           ) : (
             // Standard Global Navigation
             <>
+              <VisitTracker key={pathname} path={pathname} />
               {/* Desktop Navigation */}
               <div className="hidden w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 md:grid lg:gap-8">
                 <Link

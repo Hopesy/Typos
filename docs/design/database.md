@@ -23,6 +23,7 @@
 - `rate_limits`：评论 IP 与最近时间；`admin_login_attempts`：登录失败窗口/封禁时间。
 - `api_tokens`：哈希、识别前缀、状态、创建/使用/过期时间，不存明文 Token。
 - `site_settings`、`home_tools`、`home_books`：首页状态词/地点配置、展示工具列表与阅读书架（含排序与显隐）。
+- `visit_stats` 每个北京时间自然日一行，保存页面浏览量、估算访问浏览器数及相册浏览量。
 - `typos_migrations`：本地/Turso 迁移记录；D1 迁移由 Wrangler 管理，不等同此表。
 
 公开评论不返回 contact；联系方式仅供后台和配置的通知路径使用。参见 [API 契约](api.md)。
@@ -38,6 +39,7 @@
 | `0005_posts_updated_at_index.sql` | 文章修改时间稳定排序索引 |
 | `0006_posts_admin_only.sql` | 后台可见标记及公开列表组合索引 |
 | `0007_home_manage.sql` | 首页状态配置（`site_settings`）、工具（`home_tools`，幂等初始化现有 4 项）与阅读书架（`home_books`） |
+| `0008_visit_stats.sql` | 幂等创建每日汇总表，已有内容保持原样 |
 
 ### 本地 / Turso
 
@@ -69,7 +71,7 @@ npm run db:migrations:apply
 
 ### 新增迁移规则
 
-- 当前编号到 `0007`，新文件使用下一个未占用编号；不要修改已部署 migration 的语义。
+- 当前编号到 `0008`，新文件使用下一个未占用编号；不要修改已部署 migration 的语义。
 - 使用 SQLite/D1 兼容语法，分别验证 libSQL 与 Wrangler 本地 D1，不套用 PostgreSQL 事务假设。
 - 在临时库验证：新库、历史库、第二次运行、失败恢复和业务数据保留。
 - SQL 含 `DELETE`、DROP 或重建表时，明确数据去向、备份和回退步骤。
@@ -94,3 +96,9 @@ Git 不包含 D1 内容；Markdown 导出也不等于包含评论、关系和全
 相关实现：`src/lib/database.ts`、`src/lib/admin-content.ts`、`scripts/migrate.js`、`src/lib/migration-runner.test.ts`。后续任务见[主计划](../exec-plans/active/2026-11-13-project-hardening.md)。
 
 参考：[D1](https://developers.cloudflare.com/d1/)、[Turso](https://docs.turso.tech/)、[libSQL 客户端](https://github.com/tursodatabase/libsql-client-ts)。
+
+## 访问统计
+
+前台路径首次可见时由 `VisitTracker` 发起同源 JSON 请求，根导航保持挂载时按路径切换重新计数。搜索条件、布局、页内锚点和后台操作均跳过。浏览器发送 DNT 开关为 1 时跳过。每次成功计数执行一条原子 UPSERT，相册另读累计值。表中只保留日期和三项汇总。统计从表可用时开始累积，旧的浏览器本地相册次数留在原处。
+
+服务器按 UTC+8 判定日期。浏览器只在 localStorage 写入上次成功计数的日期，据此估算每日首次访问。清除存储、多标签并发或禁用存储可能重复计数，拦截请求或离线可能漏计。每日汇总保留在站点数据库，后台只展示合计及最近 7 / 30 天趋势。表缺失或访问失败时，后台保留内容统计并提示访问统计暂不可用。
