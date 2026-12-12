@@ -7,7 +7,7 @@ export default async function PostsPage() {
   const posts = await getAllPosts();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+    <div className="container mx-auto max-w-5xl px-4 py-8">
       <PostsContent initialPosts={posts} />
     </div>
   );

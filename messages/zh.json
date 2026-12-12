@@ -86,28 +86,44 @@
   },
   "about": {
     "label": "关于本站",
-    "intro": "这里是 Hopesy 的个人站点。我在这里整理开发笔记、分享自己的工具，也收集日常灵感和照片。",
-    "now": "最近在做",
-    "projects": "我的项目",
-    "stack": "技术栈",
-    "contact": "联系我",
-    "log": "更新记录",
-    "notes": "阅读笔记"
+    "intel": {
+      "title": "站点含义",
+      "body": [
+        "在这个信息的荒原中，此站点旨在作为一个极简的锚点。",
+        "名字源于对效率与留白的某种执念，或者仅仅是一个随机生成的 ID。",
+        "我们在此记录碎片，在黑暗中寻找微弱的逻辑连线。"
+      ]
+    },
+    "core": {
+      "title": "搭建环境",
+      "body": [
+        "核心引擎基于 Next.js 15+ 构建，采用最新的 React Server Components 架构。",
+        "视觉层由 Tailwind CSS v4 驱动，融合了战术 HUD 与 8-bit 像素美学。",
+        "部署于 Cloudflare 边缘节点，确保数据流的高速传输与稳定。"
+      ]
+    },
+    "build": {
+      "title": "搭建过程",
+      "body": [
+        "本项目从 0 开始搭建，使用 ReactBits 组件库的设计。",
+        "全过程在 Warp 环境下完成，期间借助 Manus 生成初始 UI 原型。",
+        "在 AI 生成的基础上进行手工操作与逻辑重构，以确保视觉的独特性。"
+      ]
+    },
+    "comm": {
+      "title": "通信协议"
+    }
   },
   "posts": {
     "all": "全部",
     "notFound": "文章未找到",
-    "searchPlaceholder": "搜索标题、摘要或正文",
+    "searchPlaceholder": "搜索文章标题或内容...",
     "clear": "清除",
     "noResults": "未找到匹配的文章",
     "viewCards": "卡片视图",
     "viewTimeline": "列表视图",
-    "recent": "按最近更新排序",
-    "year": "按发布年份分组",
     "searching": "正在搜索正文…",
     "limited": "正文搜索暂时不可用，已显示标题和摘要匹配结果",
-    "results": "找到 {count} 篇文章",
-    "empty": "还没有公开文章",
     "minutes": "约 {count} 分钟",
     "prev": "上一篇",
     "next": "下一篇",
@@ -127,8 +143,7 @@
     "viewCards": "卡片视图",
     "noResults": "未找到匹配的碎片",
     "empty": "暂无碎片记录",
-    "totalFragments": "片段总数",
-    "back": "返回卡片"
+    "totalFragments": "片段总数"
   },
   "moments": {
     "noImage": "暂无图片",

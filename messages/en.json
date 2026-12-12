@@ -86,28 +86,44 @@
   },
   "about": {
     "label": "About page",
-    "intro": "I’m Hopesy. This is where I keep development notes, share my tools, and collect everyday ideas and photos.",
-    "now": "Currently",
-    "projects": "Projects",
-    "stack": "Built with",
-    "contact": "Contact",
-    "log": "Changelog",
-    "notes": "Read notes"
+    "intel": {
+      "title": "Site Meaning",
+      "body": [
+        "In this wasteland of information, this site is meant to be a minimal anchor.",
+        "Its name comes from an obsession with efficiency and whitespace — or perhaps just a randomly generated ID.",
+        "Here we record fragments, searching for faint logical connections in the dark."
+      ]
+    },
+    "core": {
+      "title": "Tech Stack",
+      "body": [
+        "The core engine is built on Next.js 15+, using the latest React Server Components architecture.",
+        "The visual layer is powered by Tailwind CSS v4, blending tactical HUD with 8-bit pixel aesthetics.",
+        "Deployed on Cloudflare edge nodes for fast, stable data streaming."
+      ]
+    },
+    "build": {
+      "title": "Build Process",
+      "body": [
+        "This project was built from scratch, using designs from the ReactBits component library.",
+        "The whole process was done in Warp, with Manus generating the initial UI prototype.",
+        "Manual work and logic refactoring were layered on top of the AI output to keep the visuals distinct."
+      ]
+    },
+    "comm": {
+      "title": "Comm Protocol"
+    }
   },
   "posts": {
     "all": "All",
     "notFound": "Post not found",
-    "searchPlaceholder": "Search titles, summaries and text",
+    "searchPlaceholder": "Search by title or content...",
     "clear": "CLEAR",
     "noResults": "No matching articles found",
     "viewCards": "Card view",
     "viewTimeline": "List view",
-    "recent": "Sort by latest update",
-    "year": "Group by publication year",
     "searching": "Searching full text…",
     "limited": "Full text unavailable. Showing title and summary matches.",
-    "results": "{count} results",
-    "empty": "No public posts yet",
     "minutes": "{count} min read",
     "prev": "Previous",
     "next": "Next",
@@ -127,8 +143,7 @@
     "viewCards": "Card view",
     "noResults": "No matching fragments",
     "empty": "No_Fragments_Logged",
-    "totalFragments": "Total_Fragments",
-    "back": "Back to cards"
+    "totalFragments": "Total_Fragments"
   },
   "moments": {
     "noImage": "No Image",

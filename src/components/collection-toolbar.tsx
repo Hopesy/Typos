@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutGrid, List, Search, X } from 'lucide-react';
+import { LayoutGrid, List, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 export function updateCollection(name: string, value: string) {
@@ -10,31 +10,40 @@ export function updateCollection(name: string, value: string) {
   history.replaceState(null, '', url);
 }
 
-type ToolbarProps = {
-  query: string;
-  onQuery: (query: string) => void;
-  grid: boolean;
-  onToggle: () => void;
-  section: 'posts' | 'daily';
-};
+type Section = 'posts' | 'daily';
 
-export function CollectionToolbar({ query, onQuery, grid, onToggle, section }: ToolbarProps) {
+export function CollectionSearch({ query, onQuery, section }: {
+  query: string;
+  onQuery: (value: string) => void;
+  section: Section;
+}) {
   const t = useTranslations(section);
-  const view = grid ? t('viewTimeline') : t('viewCards');
   return (
-    <div className="flex gap-2.5">
-      <div className="relative flex-1">
-        <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-hud-muted" />
-        <input type="search" value={query} onChange={e => onQuery(e.target.value)}
-          placeholder={t('searchPlaceholder')} aria-label={t('searchPlaceholder')}
-          className="h-11 w-full rounded-lg border border-hud-line bg-hud-panel pl-10 pr-11 text-base text-hud-strong outline-none placeholder:text-hud-muted focus:border-hud-muted sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
-        {query && <button type="button" onClick={() => onQuery('')} aria-label={t('clear')}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-hud-muted hover:text-hud-strong"><X size={16} /></button>}
-      </div>
-      <button type="button" title={view} aria-label={view} onClick={onToggle}
-        className="grid size-11 place-items-center rounded-lg border border-hud-line bg-hud-panel text-hud hover:border-hud-line-strong hover:text-hud-strong">
-        {grid ? <List size={18} /> : <LayoutGrid size={18} />}
-      </button>
+    <div className="relative flex-1 group">
+      <Search aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-hud-faint pointer-events-none" />
+      <input type="text" value={query} onChange={e => onQuery(e.target.value)}
+        placeholder={t('searchPlaceholder')} aria-label={t('searchPlaceholder')}
+        className="w-full rounded-lg bg-transparent border border-hud-line px-12 py-2.5 text-sm font-mono text-hud-strong placeholder:text-hud-faint outline-none focus:border-hud-line-strong transition-colors" />
+      {query && (
+        <button type="button" onClick={() => onQuery('')} aria-label={t('clear')}
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-mono text-hud-faint hover:text-hud-strong transition-colors">
+          [ {t('clear')} ]
+        </button>
+      )}
     </div>
+  );
+}
+
+export function ViewToggle({ section, grid }: { section: Section; grid: boolean }) {
+  const t = useTranslations(section);
+  const label = t(grid ? 'viewTimeline' : 'viewCards');
+  const shape = section === 'daily' ? 'h-[42px] w-[42px] rounded-full' : 'h-8 w-8 rounded-sm';
+  const Icon = grid ? List : LayoutGrid;
+  return (
+    <button type="button" onClick={() => updateCollection('view', grid ? '' : 'grid')}
+      title={label} aria-label={label}
+      className={`flex-shrink-0 ${shape} flex items-center justify-center border border-hud-line bg-transparent hover:border-hud-line-strong hover:bg-hud-panel/30 transition-all`}>
+      <Icon className="h-4 w-4 text-hud-muted" />
+    </button>
   );
 }
