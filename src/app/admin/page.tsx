@@ -23,7 +23,6 @@ import {
     FiMaximize2,
     FiMinimize2,
     FiKey,
-    FiCopy,
     FiDownload,
     FiMenu,
     FiSliders
@@ -49,7 +48,7 @@ import { PostWorkspace } from '@/components/admin/post-workspace';
 import { usePostDraft } from '@/components/admin/use-post-draft';
 import { ArticleBody } from '@/components/article-body';
 import { SidebarToggle } from '@/components/admin/sidebar-toggle';
-import { TokensView, type ApiToken } from '@/components/admin/tokens-view';
+import { TokensView, type TokenControls } from '@/components/admin/tokens-view';
 import { buildPostDataFromMarkdown, createPostDraft, createPostEditData, downloadNameFromItem, type PostData } from '@/lib/admin-markdown';
 import { APP_BUILD_INFO, APP_VERSION_LABEL } from '@/lib/app-version';
 import {
@@ -143,12 +142,6 @@ const ADMIN_ERROR_MESSAGE_KEYS: Record<string, string> = {
     INVALID_FILENAME: 'message.invalidFilename',
     CONTENT_NOT_FOUND: 'message.contentNotFound',
     DOWNLOAD_FAILED: 'message.downloadFailed',
-    TOKEN_DATABASE_UNAVAILABLE: 'message.databaseUnavailable',
-    TOKEN_NAME_REQUIRED: 'message.tokenNameRequired',
-    TOKEN_ID_REQUIRED: 'message.tokenDeleteFailed',
-    TOKEN_LIST_FAILED: 'message.tokenLoadFailed',
-    TOKEN_CREATE_FAILED: 'message.tokenCreateFailed',
-    TOKEN_DELETE_FAILED: 'message.tokenDeleteFailed',
     LIST_FAILED: 'message.listFailed',
 };
 
@@ -219,16 +212,7 @@ export default function AdminPage() {
     const scrollSyncLock = useRef(false);
     const [editorMenu, setEditorMenu] = useState<EditorContextMenuState | null>(null);
 
-    // API Token state
-    const [apiTokens, setApiTokens] = useState<ApiToken[]>([]);
-    const [tokensLoading, setTokensLoading] = useState(false);
-    const [tokensDbUnavailable, setTokensDbUnavailable] = useState(false);
-    const [createTokenModalOpen, setCreateTokenModalOpen] = useState(false);
-    const [newTokenName, setNewTokenName] = useState('');
-    const [newTokenExpiry, setNewTokenExpiry] = useState<'never' | '30d' | '90d' | '1y'>('never');
-    const [createdToken, setCreatedToken] = useState<string | null>(null);
-    const [tokenCopied, setTokenCopied] = useState(false);
-    const [deleteTokenId, setDeleteTokenId] = useState<string | null>(null);
+    const tokenControls = useRef<TokenControls>(null);
 
     // Delete Confirmation State
     const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -352,112 +336,6 @@ export default function AdminPage() {
 
     }, [expireSession, fetchDashboardData, messageForApiError, tr, type]);
 
-    const fetchTokens = useCallback(async () => {
-        try {
-            setTokensLoading(true);
-            setTokensDbUnavailable(false);
-            const res = await fetch('/api/admin/tokens', { credentials: 'same-origin' });
-            if (res.ok) {
-                const data = await res.json() as { tokens: ApiToken[] };
-                setApiTokens(data.tokens || []);
-            } else if (res.status === 401) {
-                expireSession();
-            } else if (res.status === 503) {
-                setTokensDbUnavailable(true);
-                setApiTokens([]);
-            } else {
-                const error = await readAdminApiError(res);
-                setMessage({ text: messageForApiError(error, 'message.tokenLoadFailed'), isError: true });
-            }
-        } catch (error) {
-            console.error('Failed to fetch tokens', error);
-            setMessage({ text: tr('message.networkError'), isError: true });
-        } finally {
-            setTokensLoading(false);
-        }
-    }, [expireSession, messageForApiError, tr]);
-
-    const handleCreateToken = async () => {
-        if (!newTokenName.trim()) {
-            setMessage({ text: tr('message.tokenNameRequired'), isError: true });
-            return;
-        }
-        const expiryMap: Record<typeof newTokenExpiry, number | null> = {
-            never: null,
-            '30d': 30,
-            '90d': 90,
-            '1y': 365,
-        };
-
-        setLoading(true);
-        try {
-            const res = await fetch('/api/admin/tokens', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ name: newTokenName.trim(), expiresInDays: expiryMap[newTokenExpiry] }),
-            });
-            if (res.ok) {
-                const data = await res.json() as { token: string };
-                setCreatedToken(data.token);
-                setCreateTokenModalOpen(false);
-                setNewTokenName('');
-                setNewTokenExpiry('never');
-                await fetchTokens();
-                setMessage({ text: tr('message.tokenCreated'), isError: false });
-            } else if (res.status === 401) {
-                expireSession();
-            } else {
-                const error = await readAdminApiError(res);
-                setMessage({ text: messageForApiError(error, 'message.tokenCreateFailed'), isError: true });
-            }
-        } catch (error) {
-            console.error('Create token error:', error);
-            setMessage({ text: tr('message.networkError'), isError: true });
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleDeleteToken = async (id: string) => {
-        setLoading(true);
-        try {
-            const res = await fetch('/api/admin/tokens', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ id }),
-            });
-            if (res.ok) {
-                setApiTokens(prev => prev.filter(t => t.id !== id));
-                setDeleteTokenId(null);
-                setMessage({ text: tr('message.tokenDeleted'), isError: false });
-            } else if (res.status === 401) {
-                expireSession();
-            } else {
-                const error = await readAdminApiError(res);
-                setMessage({ text: messageForApiError(error, 'message.tokenDeleteFailed'), isError: true });
-            }
-        } catch (error) {
-            console.error('Delete token error:', error);
-            setMessage({ text: tr('message.networkError'), isError: true });
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const copyToken = async (token: string) => {
-        try {
-            await navigator.clipboard.writeText(token);
-            setTokenCopied(true);
-            setMessage({ text: tr('message.tokenCopied'), isError: false });
-            setTimeout(() => setTokenCopied(false), 2000);
-        } catch {
-            setMessage({ text: tr('message.tokenCopyFailed'), isError: true });
-        }
-    };
-
-
     useEffect(() => {
         let alive = true;
 
@@ -492,14 +370,6 @@ export default function AdminPage() {
         }
     }, [viewMode, isAuthorized, fetchPosts]);
 
-    useEffect(() => {
-        if (type === 'tokens' && isAuthorized) {
-            const timer = window.setTimeout(() => {
-                fetchTokens();
-            }, 0);
-            return () => window.clearTimeout(timer);
-        }
-    }, [type, isAuthorized, fetchTokens]);
 
     // 防抖请求服务端渲染预览（与文章页同一管线）。仅在编辑文章时启用。
     useEffect(() => {
@@ -1557,7 +1427,7 @@ export default function AdminPage() {
             </aside>
 
             <main className="flex-1 bg-neutral-950 scroll-smooth flex flex-col overflow-hidden">
-                <div className="max-w-[76rem] mx-auto w-full px-3 md:px-1 flex flex-1 flex-col min-h-0">
+                <div className={`max-w-[76rem] mx-auto w-full px-3 ${type === 'tokens' ? 'md:px-6' : 'md:px-1'} flex flex-1 flex-col min-h-0`}>
                     <div inert={isImmersiveMode} className="mb-3 sm:mb-6 flex h-[60px] shrink-0 items-center justify-between border-b border-neutral-900 gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                             {/* Mobile hamburger */}
@@ -1600,11 +1470,11 @@ export default function AdminPage() {
                             <ThemeToggle compact />
                             {type === 'tokens' && (
                                 <Button
-                                    onClick={() => { setCreateTokenModalOpen(true); setNewTokenName(''); setNewTokenExpiry('never'); }}
+                                    onClick={() => tokenControls.current?.create()}
+                                    aria-label={tr('tokens.newToken')}
                                     variant="outline"
                                     size="sm"
                                     className={adminActionButtonClass}
-                                    disabled={tokensDbUnavailable}
                                 >
                                     <FiPlus className="h-3 w-3" />
                                     <span className={adminActionLabelClass}>{tr('tokens.newToken')}</span>
@@ -1677,14 +1547,7 @@ export default function AdminPage() {
                         ) : type === 'home' ? (
                             <HomeManageView onNotify={notifyAdmin} onSessionExpired={expireSession} />
                         ) : type === 'tokens' ? (
-                            <TokensView
-                                tokens={apiTokens}
-                                loading={tokensLoading}
-                                dbUnavailable={tokensDbUnavailable}
-                                deleteTokenId={deleteTokenId}
-                                onRequestDelete={(id) => setDeleteTokenId(deleteTokenId === id ? null : id)}
-                                onConfirmDelete={handleDeleteToken}
-                            />
+                            <TokensView ref={tokenControls} onNotify={notifyAdmin} onSessionExpired={expireSession} />
                         ) : viewMode === 'list' ? (
                             <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
                                 <div className="grid grid-cols-1 gap-3">
@@ -1998,100 +1861,6 @@ export default function AdminPage() {
                                 className="bg-white text-black hover:bg-neutral-200 text-[10px] font-mono uppercase tracking-[0.18em] px-6"
                             >
                                 {loading ? tr('reply.sending') : tr('reply.send')}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Delete Confirmation Dialog 已经移除，改为气泡式 */}
-
-            {/* Create Token Modal */}
-            {createTokenModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-300">
-                        <div className="p-4 border-b border-neutral-800 flex items-center justify-between">
-                            <h3 className="text-xs font-mono uppercase tracking-[0.18em] text-neutral-400">{tr('tokens.create.title')}</h3>
-                            <FiKey className="w-4 h-4 text-neutral-600" />
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="token-name" className="text-[10px] text-neutral-500 font-mono uppercase tracking-[0.18em]">{tr('tokens.name')}</Label>
-                                <Input
-                                    id="token-name"
-                                    autoFocus
-                                    value={newTokenName}
-                                    onChange={(e) => setNewTokenName(e.target.value)}
-                                    placeholder={tr('tokens.namePlaceholder')}
-                                    className="bg-neutral-950 border-neutral-800 text-sm text-neutral-300 focus:border-neutral-600"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="text-[10px] text-neutral-500 font-mono uppercase tracking-[0.18em]">{tr('tokens.expiry.label')}</Label>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {(['never', '30d', '90d', '1y'] as const).map((opt) => (
-                                        <button
-                                            key={opt}
-                                            type="button"
-                                            onClick={() => setNewTokenExpiry(opt)}
-                                            className={`h-8 rounded-md border font-mono text-[10px] uppercase tracking-wider transition-colors ${newTokenExpiry === opt ? 'border-neutral-500 bg-neutral-800 text-white' : 'border-neutral-800 text-neutral-500 hover:border-neutral-700 hover:text-neutral-300'}`}
-                                        >
-                                            {tr(`tokens.expiry.${opt}`)}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="p-4 border-t border-neutral-800 bg-neutral-900/50 flex justify-end gap-3">
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setCreateTokenModalOpen(false)}
-                                className="text-[10px] font-mono text-neutral-500 uppercase tracking-[0.18em] hover:text-white"
-                            >
-                                {tr('tokens.create.cancel')}
-                            </Button>
-                            <Button
-                                disabled={loading || !newTokenName.trim()}
-                                size="sm"
-                                onClick={handleCreateToken}
-                                className="bg-white text-black hover:bg-neutral-200 text-[10px] font-mono uppercase tracking-[0.18em] px-6"
-                            >
-                                {loading ? tr('tokens.create.creating') : tr('tokens.create.submit')}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Created Token Result Modal */}
-            {createdToken && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-300">
-                        <div className="p-4 border-b border-neutral-800 flex items-center justify-between">
-                            <h3 className="text-xs font-mono uppercase tracking-[0.18em] text-green-400">{tr('tokens.result.title')}</h3>
-                            <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div className="flex items-stretch gap-2">
-                                <code className="flex-1 bg-neutral-950 border border-neutral-800 rounded px-3 py-2.5 text-xs font-mono text-green-400 break-all">{createdToken}</code>
-                                <button
-                                    onClick={() => copyToken(createdToken)}
-                                    className="shrink-0 flex items-center gap-1.5 px-3 rounded border border-neutral-700 text-neutral-300 font-mono text-[10px] uppercase tracking-wider hover:border-neutral-500 hover:text-white transition-colors"
-                                >
-                                    <FiCopy className="w-3 h-3" />
-                                    {tokenCopied ? tr('tokens.result.copied') : tr('tokens.result.copy')}
-                                </button>
-                            </div>
-                            <p className="text-[11px] text-amber-500/80 font-mono leading-relaxed">⚠ {tr('tokens.result.warning')}</p>
-                        </div>
-                        <div className="p-4 border-t border-neutral-800 bg-neutral-900/50 flex justify-end">
-                            <Button
-                                size="sm"
-                                onClick={() => { setCreatedToken(null); setTokenCopied(false); }}
-                                className="bg-white text-black hover:bg-neutral-200 text-[10px] font-mono uppercase tracking-[0.18em] px-6"
-                            >
-                                {tr('tokens.result.done')}
                             </Button>
                         </div>
                     </div>

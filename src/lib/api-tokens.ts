@@ -1,156 +1,133 @@
-import type { D1DatabaseLike } from "@/lib/database";
+import type { Database } from './database';
+import {
+  defaultRateLimit, maxExpiryDays, maxNameLength, maxRateLimit, tokenStatus, validScopes,
+  type TokenInfo, type TokenSummary,
+} from './api-permissions';
 
-const TOKEN_PREFIX = "typos_";
-const RANDOM_BYTES = 32;
-
-export type ApiTokenRecord = {
-  id: string;
-  name: string;
-  tokenPrefix: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  isActive: boolean;
+type Row = Omit<TokenInfo, 'isActive' | 'isLegacy' | 'scopes'> & {
+  scopes: string;
+  isActive: number;
+  isLegacy: number;
 };
+const fields = `id, name, token_prefix AS tokenPrefix, created_at AS createdAt,
+  last_used_at AS lastUsedAt, expires_at AS expiresAt, is_active AS isActive,
+  is_legacy AS isLegacy, scopes, post_range AS postRange, rate_limit AS rateLimit`;
 
-type ApiTokenRow = {
-  id: string;
-  name: string;
-  token_hash: string;
-  token_prefix: string;
-  created_at: string;
-  last_used_at: string | null;
-  expires_at: string | null;
-  is_active: number;
-};
-
-function toHex(bytes: Uint8Array) {
-  let hex = "";
-  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
-  return hex;
+function toInfo(row: Row): TokenInfo {
+  const scopes = JSON.parse(row.scopes);
+  if (!validScopes(scopes)) throw new Error('Invalid stored scopes');
+  return { ...row, scopes, isActive: row.isActive === 1, isLegacy: row.isLegacy === 1 };
 }
 
-async function sha256Hex(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return toHex(new Uint8Array(digest));
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Generate a new random API token in `typos_<hex>` form. */
-function generateTokenValue() {
-  const bytes = new Uint8Array(RANDOM_BYTES);
-  crypto.getRandomValues(bytes);
-  return `${TOKEN_PREFIX}${toHex(bytes)}`;
+async function digest(token: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
 }
 
-function rowToRecord(row: ApiTokenRow): ApiTokenRecord {
-  return {
-    id: row.id,
-    name: row.name,
-    tokenPrefix: row.token_prefix,
-    createdAt: row.created_at,
-    lastUsedAt: row.last_used_at,
-    expiresAt: row.expires_at,
-    isActive: row.is_active === 1,
-  };
+async function issue() {
+  const token = 'typos_' + hex(crypto.getRandomValues(new Uint8Array(32)));
+  return { token, hash: await digest(token), prefix: token.slice(0, 14) };
 }
 
-export async function listApiTokens(db: D1DatabaseLike): Promise<ApiTokenRecord[]> {
-  const { results } = await db
-    .prepare(
-      "SELECT id, name, token_hash, token_prefix, created_at, last_used_at, expires_at, is_active FROM api_tokens ORDER BY created_at DESC",
-    )
-    .all<ApiTokenRow>();
-  return results.map(rowToRecord);
+export async function listApiTokens(db: Database): Promise<TokenSummary[]> {
+  const { results } = await db.prepare(`SELECT ${fields},
+    COALESCE((SELECT SUM(calls) FROM api_usage WHERE token_id = api_tokens.id AND day = date('now')), 0) AS today
+    FROM api_tokens ORDER BY created_at DESC, rowid DESC`).all<Row & { today: number }>();
+  return results.map(row => ({ ...toInfo(row), today: row.today }));
 }
 
-/**
- * Create a new API token. Returns the plaintext token (shown only once) and its
- * stored record. `expiresInDays` of 0, null or undefined means the token never expires.
- */
-export async function createApiToken(
-  db: D1DatabaseLike,
-  name: string,
-  expiresInDays?: number | null,
-): Promise<{ token: string; record: ApiTokenRecord }> {
-  const trimmedName = name.trim();
-  if (!trimmedName) throw new Error("Token name is required.");
+export class TokenInputError extends Error {}
 
-  const token = generateTokenValue();
-  const tokenHash = await sha256Hex(token);
-  const tokenPrefix = token.slice(0, TOKEN_PREFIX.length + 8);
-  const id = crypto.randomUUID();
-
-  let expiresAt: string | null = null;
-  if (typeof expiresInDays === "number" && expiresInDays > 0) {
-    const expiry = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
-    expiresAt = expiry.toISOString().replace("T", " ").slice(0, 19);
+type Input = Record<string, unknown>;
+function settings(input: Input, creating: boolean) {
+  const values: Record<string, string | number | null> = {};
+  if (creating || 'name' in input) {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (!name || name.length > maxNameLength) throw new TokenInputError('name');
+    values.name = name;
   }
-
-  await db
-    .prepare(
-      "INSERT INTO api_tokens (id, name, token_hash, token_prefix, expires_at) VALUES (?, ?, ?, ?, ?)",
-    )
-    .bind(id, trimmedName, tokenHash, tokenPrefix, expiresAt)
-    .run();
-
-  const row = await db
-    .prepare(
-      "SELECT id, name, token_hash, token_prefix, created_at, last_used_at, expires_at, is_active FROM api_tokens WHERE id = ?",
-    )
-    .bind(id)
-    .first<ApiTokenRow>();
-
-  if (!row) throw new Error("Failed to create token.");
-
-  return { token, record: rowToRecord(row) };
+  if (creating || 'scopes' in input) {
+    if (!validScopes(input.scopes) || !input.scopes.length) throw new TokenInputError('scopes');
+    values.scopes = JSON.stringify([...new Set(input.scopes)]);
+    values.is_legacy = 0;
+  }
+  if ('postRange' in input) {
+    if (input.postRange !== 'own' && input.postRange !== 'all') throw new TokenInputError('postRange');
+    values.post_range = input.postRange;
+    values.is_legacy = 0;
+  }
+  if (creating || 'rateLimit' in input) {
+    const rate = input.rateLimit === undefined ? defaultRateLimit : input.rateLimit;
+    if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 1 || rate > maxRateLimit) throw new TokenInputError('rateLimit');
+    values.rate_limit = rate;
+  }
+  if (creating || 'expiresInDays' in input) {
+    const days = input.expiresInDays === undefined ? 90 : input.expiresInDays;
+    if (days !== null && (typeof days !== 'number' || !Number.isInteger(days) || days < 0 || days > maxExpiryDays)) {
+      throw new TokenInputError('expiresInDays');
+    }
+    values.expires_at = days ? new Date(Date.now() + days * 86400000).toISOString().slice(0, 19).replace('T', ' ') : null;
+  }
+  if ('isActive' in input) {
+    if (typeof input.isActive !== 'boolean') throw new TokenInputError('isActive');
+    values.is_active = Number(input.isActive);
+  }
+  return values;
 }
 
-export async function deleteApiToken(db: D1DatabaseLike, id: string) {
-  await db.prepare("DELETE FROM api_tokens WHERE id = ?").bind(id).run();
+export async function createApiToken(db: Database, input: Input) {
+  const values = settings(input, true);
+  const id = crypto.randomUUID();
+  const { token, hash, prefix } = await issue();
+  const columns = Object.keys(values);
+  await db.prepare(`INSERT INTO api_tokens (id, token_hash, token_prefix, ${columns.join(', ')})
+    VALUES (?, ?, ?, ${columns.map(() => '?').join(', ')})`).bind(id, hash, prefix, ...Object.values(values)).run();
+  return { token, id };
 }
 
-function isExpired(expiresAt: string | null) {
-  if (!expiresAt) return false;
-  const timestamp = Date.parse(expiresAt.replace(" ", "T") + "Z");
-  if (Number.isNaN(timestamp)) return false;
-  return timestamp <= Date.now();
+export async function changeApiToken(db: Database, id: string, input: Input) {
+  const values = settings(input, false);
+  let token: string | undefined;
+  if (input.rotate === true) {
+    const secret = await issue();
+    token = secret.token;
+    values.token_hash = secret.hash;
+    values.token_prefix = secret.prefix;
+  }
+  const keys = Object.keys(values);
+  if (!keys.length) throw new TokenInputError('settings');
+  const row = await db.prepare(`UPDATE api_tokens SET ${keys.map(k => k + ' = ?').join(', ')} WHERE id = ? RETURNING id`)
+    .bind(...Object.values(values), id).first();
+  return row && { id, token };
 }
 
-/**
- * Verify a plaintext token against the database. Returns the matching record on
- * success, or null if the token is unknown, disabled, or expired. Updates
- * `last_used_at` on success.
- */
-export async function verifyApiToken(
-  db: D1DatabaseLike,
-  token: string,
-): Promise<ApiTokenRecord | null> {
-  if (!token || !token.startsWith(TOKEN_PREFIX)) return null;
-
-  const tokenHash = await sha256Hex(token);
-  const row = await db
-    .prepare(
-      "SELECT id, name, token_hash, token_prefix, created_at, last_used_at, expires_at, is_active FROM api_tokens WHERE token_hash = ?",
-    )
-    .bind(tokenHash)
-    .first<ApiTokenRow>();
-
-  if (!row) return null;
-  if (row.is_active !== 1) return null;
-  if (isExpired(row.expires_at)) return null;
-
-  await db
-    .prepare("UPDATE api_tokens SET last_used_at = datetime('now') WHERE id = ?")
-    .bind(row.id)
-    .run();
-
-  return rowToRecord(row);
+export async function deleteApiToken(db: Database, id: string) {
+  return db.prepare('DELETE FROM api_tokens WHERE id = ? RETURNING id').bind(id).first();
 }
 
-/** Extract a Bearer token from the Authorization header. */
-export function extractBearerToken(request: Request): string | null {
-  const header = request.headers.get("Authorization") ?? request.headers.get("authorization");
-  if (!header) return null;
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  return match ? match[1].trim() : null;
+export function bearerToken(request: Request) {
+  return request.headers.get('authorization')?.match(/^Bearer\s+(typos_[0-9a-f]{64})$/i)?.[1];
+}
+
+// Check lifecycle and consume one fixed-window slot in the same statement.
+export async function authenticate(db: Database, token: string, now = Date.now()) {
+  const hash = await digest(token);
+  const minute = Math.floor(now / 60000);
+  const row = await db.prepare(`UPDATE api_tokens SET last_used_at = datetime('now'),
+      minute_count = CASE WHEN minute_bucket = ? THEN minute_count + 1 ELSE 1 END,
+      minute_bucket = ?
+    WHERE token_hash = ? AND is_active = 1 AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))
+      AND (minute_bucket IS NOT ? OR minute_count < rate_limit)
+    RETURNING ${fields}`).bind(minute, minute, hash, minute).first<Row>();
+  if (row) return { token: toInfo(row) };
+  const current = await db.prepare(`SELECT ${fields}, minute_count, minute_bucket FROM api_tokens WHERE token_hash = ?`)
+    .bind(hash).first<Row & { minute_count: number; minute_bucket: number }>();
+  if (current && current.minute_bucket === minute && current.minute_count >= current.rateLimit &&
+      tokenStatus(toInfo(current), now) === 'active') {
+    return { retry: Math.ceil(((minute + 1) * 60000 - now) / 1000) };
+  }
+  return null;
 }

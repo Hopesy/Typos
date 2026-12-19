@@ -23,6 +23,8 @@ describe('admin content persistence', () => {
         category TEXT NOT NULL DEFAULT '',
         content TEXT NOT NULL,
         cover TEXT NOT NULL DEFAULT '',
+        admin_only INTEGER NOT NULL DEFAULT 0,
+        creator_token_id TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`,
@@ -149,22 +151,6 @@ describe('admin content persistence', () => {
 
     expect(await db.prepare('SELECT title, content FROM posts WHERE slug = ?').bind('source-post').first())
       .toEqual({ title: 'Source', content: 'Source content' });
-  });
-
-  it('keeps explicit API slug uploads idempotent', async () => {
-    await db.prepare("INSERT INTO posts (slug, title, date, content) VALUES (?, ?, ?, ?)")
-      .bind('api-post', 'Before', '2026-08-14', 'Old content')
-      .run();
-
-    await saveAdminItem(db, 'post', {
-      slug: 'api-post',
-      title: 'After',
-      date: '2026-08-15',
-      content: 'New content',
-    }, { allowPostUpsert: true });
-
-    expect(await db.prepare('SELECT title, date, content FROM posts WHERE slug = ?').bind('api-post').first())
-      .toEqual({ title: 'After', date: '2026-08-15', content: 'New content' });
   });
 
   it('updates a Moment by its original filename instead of inserting a duplicate', async () => {

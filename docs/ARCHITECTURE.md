@@ -20,7 +20,9 @@ Typos 是独立维护的个人发布系统，围绕文章、日常碎片、照�
 | `src/lib/content.ts` | 公开内容读取、活动统计、文章 HTML/TOC 缓存 |
 | `src/lib/admin-content.ts` | 后台增删改查、slug 冲突处理、评论关联迁移 |
 | `src/lib/post-payload.ts`、`admin-markdown.ts` | API 输入和后台 Markdown 导入的不同语义 |
-| `src/lib/admin-auth.ts`、`api-tokens.ts`、`request-security.ts` | 会话、API Token、登录和评论限流 |
+| `src/lib/admin-auth.ts`、`request-security.ts` | 管理员会话、登录和评论限流 |
+| `src/lib/api-permissions.ts`、`api-tokens.ts`、`api-audit.ts` | 共享权限与预设、密钥生命周期与限流、调用记录 |
+| `src/lib/api/`、`src/app/api/v1/` | Bearer 接口注册、授权与业务处理、OpenAPI 描述 |
 | `src/i18n/`、`messages/` | next-intl，中英文消息与 locale cookie |
 | `migrations/`、`scripts/migrate.js` | SQLite/D1 方言迁移、本地/Turso 迁移历史 |
 | `public/` | 字体、图标等静态资源 |
@@ -39,7 +41,7 @@ Typos 是独立维护的个人发布系统，围绕文章、日常碎片、照�
 ## 关键数据流
 
 1. **后台写作**：管理员 Cookie 验证 → `/api/admin/save` → `admin-content` → 数据库写入 → 使用浏览器预渲染结果预热文章缓存，缺失时尝试服务端渲染。
-2. **API 发文**：`POST /api/v1/posts` → 提取 Bearer Token → 哈希查库、状态/过期检查 → 解析 JSON/Markdown → 显式允许 slug upsert → 保存与缓存预热。
+2. **开放 API** 经 `/api/v1/[...segments]` 匹配注册表，在一条 SQL 中核对密钥和分钟额度，再按操作授权。文章写入按目标是否存在核对新建或修改、发布与归属权限，在写入时复核关键状态，再预热缓存。写操作记录结果，读取按日汇总。管理员会话独立管理密钥。
 3. **公开阅读**：按 `admin_only = 0` 读取 → 列表/详情/统计；详情命中正文哈希缓存时跳过 Shiki，否则渲染并尝试回写。
 4. **评论**：检查公开文章存在 → 内容校验、蜜罐、非管理员限流 → 验证父评论归属 → 入库 → 可选 Telegram 通知。公开响应不含 contact。
 5. **搜索和阅读**  合集优先在浏览器筛选标题与摘要，正文查询只返回公开文章 slug。文章返回与日常双视图逻辑见[渲染专题](design/rendering.md#合集日常与阅读)。
@@ -50,7 +52,7 @@ Typos 是独立维护的个人发布系统，围绕文章、日常碎片、照�
 - `date` 是发布日期；编辑默认保留。列表按 `updated_at DESC, created_at DESC, slug DESC` 稳定排序。
 - 后台新建/导入采用新随机 slug，冲突拒绝覆盖；API 指定 slug 支持幂等更新。两条路径不能随意统一成同一行为。
 - 标准 Markdown 管线包含 HTML 清洗；后台提交的预渲染 HTML 目前是独立信任边界，不能宣称每个缓存写入都经过服务端清洗。
-- 数据库接口当前只有单条语句能力；文章改名/删除的多步写入尚非整体原子操作。
+- 数据库接口以单条 SQL 为单位。0009 起删除文章时触发器同步清理关联评论。后台改名仍包含插入、迁移评论、删除旧文章三个步骤。
 - 缺失可见性列时仍有兼容回退；缺失缓存列时退回现场渲染。可靠性改进见活动计划，不把拟定修复写成现状。
 - 前台通过 `/api/visits` 记录每日汇总，后台读取总量、近 7 / 30 天趋势，相册显示累计浏览。计数从 `0008` 迁移生效后开始，浏览器数为估算，详见[统计口径](design/database.md#访问统计)。
 - 既有历史决定暂缓全站静态化、locale 改造、公共 HTML 缓存和放宽 `no-store`，待真实流量/成本证据再评估。

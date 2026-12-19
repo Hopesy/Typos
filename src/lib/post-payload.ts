@@ -2,34 +2,28 @@ import matter from "gray-matter";
 
 export type PostPayload = {
   title: string;
-  date: string;
+  date?: string;
   description: string;
   category: string;
   slug: string;
   cover: string;
   content: string;
-  adminOnly: boolean;
+  adminOnly?: boolean;
 };
 
-function stringValue(value: unknown, fallback = "") {
-  if (typeof value === "string") return value;
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return fallback;
+function optionalText(value: unknown) {
+  if (value === undefined) return "";
+  if (typeof value !== "string") throw new TypeError("Expected text");
+  return value;
 }
 
-function normalizeCategory(value: unknown): string {
-  if (Array.isArray(value)) {
-    return value.map((item) => stringValue(item).trim()).filter(Boolean).join(", ");
-  }
-  return stringValue(value);
-}
-
-function booleanValue(value: unknown, fallback = false) {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value !== 0;
-  if (typeof value === "string") return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
-  return fallback;
+function visibility(value: unknown) {
+  if (value === undefined || typeof value === "boolean") return value;
+  if (typeof value !== "number" && typeof value !== "string") throw new TypeError("Invalid visibility");
+  const text = String(value).trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(text)) return true;
+  if (["0", "false", "no", "off"].includes(text)) return false;
+  throw new TypeError("Invalid visibility");
 }
 
 export function normalizePostSlug(value: string) {
@@ -78,33 +72,31 @@ export function postPayloadFromJson(
   body: Record<string, unknown>,
   uniqueValue?: string,
 ): PostPayload {
-  const date = stringValue(body.date).split("T")[0] || currentPostDate();
-  const content = stringValue(body.content);
+  const date = body.date instanceof Date ? body.date.toISOString().slice(0, 10)
+    : optionalText(body.date).split("T")[0] || undefined;
+  const content = optionalText(body.content);
+  const category = Array.isArray(body.category)
+    ? body.category.map(optionalText).map(item => item.trim()).filter(Boolean).join(", ")
+    : optionalText(body.category);
+  const slug = optionalText(body.slug);
+  if (slug && !normalizePostSlug(slug)) throw new TypeError("Invalid slug");
+  if ("adminOnly" in body && "admin_only" in body) throw new TypeError("Duplicate visibility");
   return {
-    title: stringValue(body.title) || firstMarkdownHeading(content) || "Untitled",
-    date,
-    description: stringValue(body.description),
-    category: normalizeCategory(body.category),
-    slug: derivePostSlug(stringValue(body.slug), date, uniqueValue),
-    cover: stringValue(body.cover),
-    content,
-    adminOnly: booleanValue(body.adminOnly ?? body.admin_only),
+    title: optionalText(body.title) || firstMarkdownHeading(content) || "Untitled",
+    date, content, category,
+    description: optionalText(body.description),
+    slug: derivePostSlug(slug, date ?? currentPostDate(), uniqueValue),
+    cover: optionalText(body.cover),
+    adminOnly: visibility("adminOnly" in body ? body.adminOnly : body.admin_only),
   };
 }
 
 export function postPayloadFromMarkdown(raw: string, uniqueValue?: string): PostPayload {
-  const parsed = matter(raw);
-  const data = parsed.data as Record<string, unknown>;
-  const content = parsed.content;
-  const date = stringValue(data.date).split("T")[0] || currentPostDate();
-  return {
-    title: stringValue(data.title) || firstMarkdownHeading(content) || "Untitled",
-    date,
-    description: stringValue(data.description),
-    category: normalizeCategory(data.category ?? data.categories),
-    slug: derivePostSlug(stringValue(data.slug), date, uniqueValue),
-    cover: stringValue(data.cover),
-    content,
-    adminOnly: booleanValue(data.adminOnly ?? data.admin_only),
-  };
+  const text = raw.replace(/^\uFEFF/, "");
+  if (text.startsWith("---") && !/^---[ \t]*\r?\n/.test(text)) throw new TypeError("Expected YAML");
+  const parsed = matter(text, { engines: { javascript: () => { throw new TypeError("Expected YAML"); } } });
+  const data = parsed.data;
+  return postPayloadFromJson({
+    ...data, category: data.category ?? data.categories, content: parsed.content,
+  }, uniqueValue);
 }

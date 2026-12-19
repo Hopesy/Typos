@@ -10,7 +10,12 @@ export function updateCollection(name: string, value: string) {
   history.replaceState(null, '', url);
 }
 
-type Section = 'posts' | 'daily';
+const defaultView = { posts: 'grid', daily: 'list' } as const;
+type Section = keyof typeof defaultView;
+
+export function collectionView(section: Section, view: string | null) {
+  return view === 'list' || view === 'grid' ? view : defaultView[section];
+}
 
 export function CollectionSearch({ query, onQuery, section }: {
   query: string;
@@ -36,11 +41,12 @@ export function CollectionSearch({ query, onQuery, section }: {
 
 export function ViewToggle({ section, grid }: { section: Section; grid: boolean }) {
   const t = useTranslations(section);
+  const nextView = grid ? 'list' : 'grid';
   const label = t(grid ? 'viewTimeline' : 'viewCards');
   const shape = section === 'daily' ? 'h-[42px] w-[42px] rounded-full' : 'h-8 w-8 rounded-sm';
   const Icon = grid ? List : LayoutGrid;
   return (
-    <button type="button" onClick={() => updateCollection('view', grid ? '' : 'grid')}
+    <button type="button" onClick={() => updateCollection('view', nextView === defaultView[section] ? '' : nextView)}
       title={label} aria-label={label}
       className={`flex-shrink-0 ${shape} flex items-center justify-center border border-hud-line bg-transparent hover:border-hud-line-strong hover:bg-hud-panel/30 transition-all`}>
       <Icon className="h-4 w-4 text-hud-muted" />

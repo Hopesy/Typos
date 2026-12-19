@@ -67,7 +67,6 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
   const t = useTranslations('aria');
   const posts = useTranslations('posts');
   const menu = useRef<HTMLDetailsElement>(null);
-  const progress = useRef<HTMLDivElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [canScrollUp, setCanScrollUp] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
@@ -87,12 +86,6 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
         // 悬停模式下显隐由 hovered 控制，不强制展开。
         if (!revealOnHover) setIsRevealed(true);
         return;
-      }
-      const body = document.querySelector('.reading-page .article');
-      if (body && progress.current) {
-        const end = body.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
-        const ratio = Math.min(1, window.scrollY / Math.max(end, 1));
-        progress.current.style.transform = 'scaleX(' + ratio + ')';
       }
       const titleBlock = document.querySelector('[data-post-title-block]');
       setIsRevealed(titleBlock ? titleBlock.getBoundingClientRect().bottom <= 0 : window.scrollY > 0);
@@ -246,7 +239,6 @@ export default function TocRail({ toc, embedded = false, containerRef, revealOnH
   return (
     <>
       {!embedded && <>
-        <div ref={progress} aria-hidden className="reading-progress" />
         {isRevealed && <button type="button" title={posts('top')} aria-label={posts('top')}
           className={`fixed grid size-11 place-items-center text-hud ${toc.length ? 'top-[var(--bar-height)] right-2 z-[41] xl:top-auto xl:right-4' : 'right-4'} bottom-5 rounded-lg bg-card shadow-sm`}
           onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>

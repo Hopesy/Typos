@@ -111,6 +111,7 @@ export const DEFAULT_HOME_DATA: HomeManageData = {
 export class HomeManageError extends Error {
   constructor(
     public readonly code:
+      | 'INVALID_CONTENT_TYPE'
       | 'HOME_SCHEMA_MISSING'
       | 'HOME_STATUS_INVALID'
       | 'HOME_TOOL_INVALID'
@@ -533,4 +534,24 @@ export async function deleteHomeItem(
     }
     throw error;
   }
+}
+
+export async function applyHomeChange(db: Database, body: Record<string, unknown>, remove: boolean) {
+  const { section, data, target, ids, id } = body;
+  if (remove) {
+    if (section !== 'tool' && section !== 'book') throw new HomeManageError('INVALID_CONTENT_TYPE', 400);
+    await deleteHomeItem(db, section, id);
+    return section;
+  }
+  if (section === 'reorder') {
+    if (target !== 'tool' && target !== 'book') throw new HomeManageError('INVALID_CONTENT_TYPE', 400);
+    await reorderHomeItems(db, target, ids);
+    return 'reorder-' + target;
+  }
+  const payload = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : {};
+  if (section === 'status') await saveHomeStatus(db, payload);
+  else if (section === 'tool') await saveHomeTool(db, payload);
+  else if (section === 'book') await saveHomeBook(db, payload);
+  else throw new HomeManageError('INVALID_CONTENT_TYPE', 400);
+  return section;
 }

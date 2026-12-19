@@ -231,15 +231,10 @@ export async function listAdminItems(db: D1DatabaseLike | null, type: AdminConte
   return listDatabaseItems(requireDatabase(db), type);
 }
 
-export type SaveAdminItemOptions = {
-  allowPostUpsert?: boolean;
-};
-
 async function saveDatabaseItem(
   db: D1DatabaseLike,
   type: AdminEditableType,
   data: unknown,
-  options: SaveAdminItemOptions = {},
 ) {
   const payload = isRecord(data) ? data : {};
 
@@ -269,7 +264,7 @@ async function saveDatabaseItem(
       stringValue(payload.cover),
       payload.adminOnly === true || payload.adminOnly === 1 || stringValue(payload.adminOnly).toLowerCase() === "true" ? 1 : 0,
     ];
-    const isNewAdminPost = !originalSlug && !options.allowPostUpsert;
+    const isNewAdminPost = !originalSlug;
     const isSlugChange = Boolean(originalSlug && originalSlug !== slug);
 
     if (isNewAdminPost || isSlugChange) {
@@ -277,12 +272,12 @@ async function saveDatabaseItem(
       try {
         inserted = await db
           .prepare(
-            `INSERT INTO posts (slug, title, date, description, category, content, cover, admin_only, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))
+            `INSERT INTO posts (slug, title, date, description, category, content, cover, admin_only, creator_token_id, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT creator_token_id FROM posts WHERE slug = ?), strftime('%Y-%m-%d %H:%M:%f', 'now'))
              ON CONFLICT(slug) DO NOTHING
              RETURNING slug`,
           )
-          .bind(...values)
+          .bind(...values, originalSlug)
           .first<{ slug: string }>();
       } catch (error) {
         if (!isMissingAdminOnlyColumnError(error)) throw error;
@@ -401,15 +396,14 @@ export async function saveAdminItem(
   db: D1DatabaseLike | null,
   type: AdminEditableType,
   data: unknown,
-  options?: SaveAdminItemOptions,
 ) {
-  await saveDatabaseItem(requireDatabase(db), type, data, options);
+  await saveDatabaseItem(requireDatabase(db), type, data);
 }
 
 async function deleteDatabaseItem(db: D1DatabaseLike, type: AdminContentType, filename: string) {
   if (type === "post") {
     const slug = filename.replace(/\.md$/, "");
-    await db.prepare("DELETE FROM comments WHERE slug = ?").bind(slug).run();
+    // Migration 0009 deletes associated comments in the same database statement.
     await db.prepare("DELETE FROM posts WHERE slug = ?").bind(slug).run();
   } else if (type === "daily") {
     await db.prepare("DELETE FROM daily WHERE filename = ?").bind(filename).run();

@@ -104,6 +104,7 @@ describe('database migration runner', () => {
       '0006_posts_admin_only.sql',
       '0007_home_manage.sql',
       '0008_visit_stats.sql',
+      '0009_token_permissions.sql',
     ]);
     expect(inspection.adminTable).toBe('admin_login_attempts');
     expect(inspection.postsUpdatedIndex).toBe('idx_posts_updated_at');
@@ -159,6 +160,7 @@ describe('database migration runner', () => {
       '0006_posts_admin_only.sql',
       '0007_home_manage.sql',
       '0008_visit_stats.sql',
+      '0009_token_permissions.sql',
     ]);
     expect(inspection.daily).toEqual([{ filename: 'keep.md', content: 'preserve' }]);
   });

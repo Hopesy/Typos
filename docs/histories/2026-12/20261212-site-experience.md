@@ -24,3 +24,7 @@
 ## 正式发布
 
 本地验收后用户授权提交、推送及正式发布。按[发布约定](../../design/deployment.md)从 v1.1.5 升至 [v1.2.0](https://github.com/Hopesy/Typos/tree/v1.2.0)，本次连同[网页书签](20261212-web-bookmarks.md)和[像素标题](20261212-home-pixel-title.md)一起交付。既有 Cloudflare Git 集成从 main 构建，先应用 D1 迁移再部署 Worker。发布结果由该提交的 GitHub Checks 和线上版本核对，发布验证材料保存在 `.Typos-temp/release-1.2.0/`。[活动计划](../../exec-plans/active/2026-11-13-project-hardening.md)记录授权与接续。
+
+## 2026-12-19 移除顶部阅读进度条
+
+用户要求移除文章顶部进度条，原进度条设计 superseded。基于 `32d56fb` 的本地工作区，删除 `TocRail` 中的横线、滚动比例计算和对应样式。Chrome 在 1440×800 桌面及 390×844 模拟手机视口打开本地示例文章，滚动及跳转后均无进度条，目录高亮、章节跳转和回到顶部正常。组件 ESLint 与 TypeScript 检查通过，证据见 `.Typos-temp/reading-bar/`。本次仅验证本地开发站，未发布。

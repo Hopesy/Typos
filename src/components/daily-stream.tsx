@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { CollectionSearch, ViewToggle, updateCollection } from './collection-toolbar';
+import { CollectionSearch, ViewToggle, collectionView, updateCollection } from './collection-toolbar';
 import { ArticleBody } from './article-body';
 import { useTranslations } from 'next-intl';
 import type { DailyFragment } from '@/lib/content';
@@ -40,7 +40,7 @@ export function DailyStream({ fragments }: { fragments: DailyFragment[] }) {
   const t = useTranslations('daily');
   const params = useSearchParams();
   const [query, setQuery] = useState(params.get('q') || '');
-  const grid = params.get('view') === 'grid';
+  const grid = collectionView('daily', params.get('view')) === 'grid';
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

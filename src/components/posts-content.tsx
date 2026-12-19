@@ -2,13 +2,11 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { PostListItem } from '@/lib/content';
-import { rememberArchive, restoreArchive } from './archive-link';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { CollectionSearch, ViewToggle, updateCollection } from './collection-toolbar';
+import { rememberArchive, useRestoreArchive } from './archive-link';
+import { CollectionSearch, ViewToggle, collectionView, updateCollection } from './collection-toolbar';
 
 function useBodyMatches(term: string) {
   const [result, setResult] = useState<{ term: string; slugs: Set<string>; error: boolean }>();
@@ -35,7 +33,7 @@ export function PostsContent({ initialPosts }: { initialPosts: PostListItem[] })
   const params = useSearchParams();
   const [query, setQuery] = useState(params.get('q') || '');
   const category = params.get('category') || '';
-  const grid = params.get('view') === 'grid';
+  const grid = collectionView('posts', params.get('view')) === 'grid';
   const term = query.trim().toLowerCase();
   const matches = useBodyMatches(term);
   const pending = !!term && !matches;
@@ -47,9 +45,7 @@ export function PostsContent({ initialPosts }: { initialPosts: PostListItem[] })
   const filtered = posts.filter(p => (!counts.has(category) || !category || p.tags.includes(category)) &&
     (!term || p.title.toLowerCase().includes(term) || p.description.toLowerCase().includes(term) || matches?.slugs.has(p.slug)));
 
-  useEffect(() => {
-    if (!pending) restoreArchive();
-  }, [pending]);
+  useRestoreArchive(pending);
 
   return (
     <div>
@@ -82,36 +78,32 @@ export function PostsContent({ initialPosts }: { initialPosts: PostListItem[] })
       <section className="mx-auto max-w-3xl mt-8">
         {!grid ? (
           /* List View */
-          <div className="space-y-4">
-            {filtered.map((post) => (
-              <Link key={post.slug} prefetch={false} onNavigate={() => rememberArchive(post.slug)} href={`/posts/${encodeURIComponent(post.slug.trim())}`} className="block group">
-                <Card className="rounded-sm border-hud-line-soft bg-transparent shadow-none hover:bg-hud-panel transition-all duration-500 relative overflow-hidden p-0.5">
-                  <CardHeader className="gap-1 px-5 py-2 pr-12">
-                    <div className="flex items-start justify-between">
-                      <div className="flex flex-col gap-1 flex-1">
-                        <div className="flex items-center gap-4">
-                          <CardTitle className="text-[17px] font-bold text-hud-strong transition-colors tracking-tight">
-                            {post.title}
-                          </CardTitle>
-                          {post.tags.map((cat) => (
-                            <span key={cat} className="text-[10px] font-mono px-2 py-0.5 border border-hud-line-soft text-hud-dim uppercase tracking-[0.16em] group-hover:text-hud-muted group-hover:border-hud-line-strong transition-all">
-                              {cat}
-                            </span>
-                          ))}
-                        </div>
-                        <CardDescription className="text-hud-muted text-sm leading-relaxed transition-colors">
-                          {post.description}
-                        </CardDescription>
-                      </div>
-                      <div className="flex flex-col items-end gap-1" />
-                    </div>
-                    <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
-                      <ChevronRight className="h-3.5 w-3.5 text-hud-faint group-hover:text-hud-muted transition-colors duration-300" />
-                    </span>
-                  </CardHeader>
-                </Card>
-              </Link>
-            ))}
+          <div className="divide-y divide-hud-line border-y border-hud-line empty:border-0">
+            {filtered.map(post => {
+              const description = post.description.trim();
+              return (
+                <Link key={post.slug} prefetch={false} onNavigate={() => rememberArchive(post.slug)}
+                  href={`/posts/${encodeURIComponent(post.slug.trim())}`}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 px-1 py-4 transition-colors hover:bg-hud-panel md:grid-cols-[minmax(0,1fr)_fit-content(32%)_auto] md:gap-x-6">
+                  <h2 className="col-span-2 text-base font-semibold leading-relaxed text-hud-strong wrap-anywhere md:col-span-1">
+                    {post.title}
+                  </h2>
+                  {description && description !== post.title.trim() && (
+                    <p className="col-span-2 mt-1 line-clamp-2 text-[13px] leading-relaxed text-hud-muted wrap-anywhere md:row-start-2 md:line-clamp-1">
+                      {description}
+                    </p>
+                  )}
+                  <time dateTime={post.date} className="mt-1.5 font-mono text-[11px] text-hud-muted md:col-start-3 md:row-start-1 md:mt-0 md:text-xs">
+                    {post.date}
+                  </time>
+                  <div className="mt-1.5 flex min-w-0 flex-wrap justify-end gap-x-2.5 gap-y-1 text-right text-[11px] text-hud-muted md:col-start-2 md:row-start-1 md:mt-0">
+                    {post.tags.map(tag => (
+                      <span key={tag} className="max-w-full truncate">{tag}</span>
+                    ))}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         ) : (
           /* Grid View */
@@ -128,7 +120,7 @@ export function PostsContent({ initialPosts }: { initialPosts: PostListItem[] })
                         alt={post.title}
                         loading="lazy"
                         decoding="async"
-                        className="w-full h-full object-cover opacity-50 group-hover:opacity-70 transition-all duration-500"
+                        className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity duration-300"
                       />
                     ) : (
                       /* Placeholder when no cover */
@@ -138,23 +130,23 @@ export function PostsContent({ initialPosts }: { initialPosts: PostListItem[] })
                         </span>
                       </div>
                     )}
-                    {/* Hover Overlay with Description - Bottom Aligned */}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 p-3 pt-8">
-                      <p className="text-neutral-300 text-[11px] leading-relaxed line-clamp-3">
-                        {post.description}
-                      </p>
-                    </div>
+                    {post.description && (
+                      <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/70 via-70% to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 px-2.5 pb-1.5 pt-4">
+                        <p className={`text-white text-[11px] leading-snug ${post.cover ? 'line-clamp-2' : 'line-clamp-3'}`}>
+                          {post.description}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="px-2 py-1.5 flex flex-row items-center gap-2 border-t border-hud-line-soft">
-                    {/* Meta Info - Single Line, Minimal Height */}
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-t border-hud-line-soft px-2 py-1.5 sm:flex">
                     {post.tags[0] && (
-                      <span className="flex-shrink-0 px-1 py-0.5 border border-hud-line-soft text-hud-dim uppercase tracking-wider group-hover:text-hud-muted transition-colors text-[9px] font-mono">
+                      <span className="max-w-full justify-self-start truncate sm:shrink-0 px-1 py-0.5 border border-hud-line-soft text-hud-dim uppercase tracking-wider group-hover:text-hud-muted transition-colors text-[9px] font-mono">
                         {post.tags[0]}
                       </span>
                     )}
-                    <span className="text-hud-strong text-[11px] truncate flex-1 font-medium">{post.title}</span>
-                    <span className="text-hud-faint flex-shrink-0 text-[9px] font-mono">{post.date}</span>
+                    <span className="order-first col-span-2 sm:order-none text-hud-strong text-[11px] truncate flex-1 font-medium">{post.title}</span>
+                    <span className="col-start-2 text-hud-faint flex-shrink-0 text-[9px] font-mono">{post.date}</span>
                   </div>
                 </div>
               </Link>

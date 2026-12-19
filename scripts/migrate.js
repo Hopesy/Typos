@@ -29,6 +29,11 @@ function splitSqlStatements(sql) {
     }
 
     if (char === ';' && !quote) {
+      // A trigger contains internal statements before its final END.
+      if (/^\s*CREATE TRIGGER\b/i.test(current) && !/\bEND\s*$/i.test(current)) {
+        current += char;
+        continue;
+      }
       if (current.trim()) statements.push(current.trim());
       current = '';
     } else {

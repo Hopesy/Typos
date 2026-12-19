@@ -1337,11 +1337,10 @@
 }
 .reading-page { --bar-height: 56px; }
 @media(min-width:768px) { .reading-page { --bar-height: 64px; } }
-.reading-progress, .compact-toc {
+.compact-toc {
   position: fixed; z-index: 40; top: var(--bar-height); left: 0; right: 0;
+  background: var(--card); border-bottom: 1px solid var(--hud-line); box-shadow: 0 6px 15px #0001;
 }
-.reading-progress { height: 2px; z-index: 41; background: #d07654; transform: scaleX(0); transform-origin: left; }
-.compact-toc { background: var(--card); border-bottom: 1px solid var(--hud-line); box-shadow: 0 6px 15px #0001; }
 .compact-toc summary::-webkit-details-marker { display:none; }
 .reading-page :is(h1,h2,h3,h4) { scroll-margin-top: calc(var(--bar-height) + 58px); }
 .article { overflow-wrap:anywhere; }
