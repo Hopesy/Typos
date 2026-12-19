@@ -6,7 +6,7 @@ Typos 是独立维护的个人发布系统，用来写文章、记录日常、�
 
 界面延续简洁的 HUD 风格，配有 TYPOS 字标、三段中轴导航、中英文切换，以及深色和暖纸白两套主题。
 
-[在线站点](https://typos.hopesy.workers.dev) · [GitHub](https://github.com/Hopesy/Typos) · [Agent 一键部署](#交给-agent-一键部署) · [更新记录](CHANGELOG.md) · [部署文档](docs/design/deployment.md)
+[在线站点](https://typos.hopesy.workers.dev) · [GitHub](https://github.com/Hopesy/Typos) · [安装 Typos Skill](#安装-typos-skill) · [Agent 一键部署](#交给-agent-一键部署) · [更新记录](CHANGELOG.md) · [部署文档](docs/design/deployment.md)
 
 ## 功能
 
@@ -21,6 +21,24 @@ Typos 是独立维护的个人发布系统，用来写文章、记录日常、�
 | 显示与交互 | 中英文、深浅主题、响应式布局，移动端与减少动态模式使用静态颗粒背景 |
 
 内容数量和访问趋势来自站点数据库。访问量自 `0008` 生效后开始累计，详见[统计口径](docs/design/database.md#访问统计)。
+
+## 安装 Typos Skill
+
+在 Codex、Claude Code 或 Alma 中使用 [`typos`](https://github.com/Hopesy/skillhub/tree/main/skills/typos)，就能用自然语言管理 Typos 1.3 及以上版本的站点。它可以整理并发布 Markdown、记录日常、上传瞬间、回复评论、更新首页和查看访问趋势。
+
+**[前往 SkillHub 安装 Typos Skill](https://github.com/Hopesy/skillhub#8-typos--typos-博客管理)**，或在已安装 Node.js 22 及以上版本的环境中运行以下命令。
+
+```bash
+npx skills add Hopesy/skillhub --skill typos -g
+```
+
+在后台「密钥」中按用途创建 API 密钥。参照[配置示例](https://github.com/Hopesy/skillhub/blob/main/skills/typos/config.example.json)，将站点地址和密钥分别填入 `~/.config/typos/config.json` 的 `baseUrl` 和 `token`。多个客户端可以共用这份配置。上传本地图片时另配 `imageHost`。
+
+第一次使用可以选择「AI 写作助手」预设，试试这条指令。
+
+> 把这篇 Markdown 整理成博客文章，补全标题、摘要和分类，先存为私密文章，等我审核。
+
+公开发布需要 `posts:publish` 权限。更多用法见[发布流程](https://github.com/Hopesy/skillhub/blob/main/skills/typos/references/publishing.md)和[权限说明](docs/design/api.md#权限与范围)。
 
 ## 交给 Agent 一键部署
 
